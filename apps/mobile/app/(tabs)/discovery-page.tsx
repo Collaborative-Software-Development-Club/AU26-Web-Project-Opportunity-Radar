@@ -5,6 +5,7 @@ import {
   Pressable,
   FlatList,
   ScrollView,
+  Modal,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
@@ -20,6 +21,7 @@ import JobCard from "../../src/components/job-card";
 import EventCard from "../../src/components/event-card";
 import FinancialCard from "../../src/components/financial-card";
 import { buttonColors } from "../../assets/colors";
+import FilterModal from "../../src/components/filter-modal";
 const pillItems = [
   { cat: "Job/Work", icon: "briefcase-outline" },
   { cat: "Events", icon: "calendar-outline" },
@@ -28,6 +30,8 @@ const pillItems = [
 
 const Discovery = () => {
   const [buttonState, setButtonState] = useState("Job/Work");
+  const [filterState, setFilterState] = useState(false);
+  const [filters, setFilters] = useState<Record<string, boolean>>({});
   const [fontsLoaded] = useFonts({ Lora_700Bold });
   const { jData, jLoading, jError } = useJobs(buttonState);
   const { evData, evLoading, evError } = useEvents(buttonState);
@@ -56,6 +60,28 @@ const Discovery = () => {
         edges={["top", "left", "right"]}
       >
         <View className="bg-[#f5f2ec] px-[10px] pb-[6px] pt-[10px]">
+          <Modal
+            visible={filterState}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setFilterState(false)}
+          >
+            <View className="flex-1 justify-end">
+              <Pressable
+                className="absolute inset-0"
+                accessibilityRole="button"
+                accessibilityLabel="Close filters"
+                onPress={() => setFilterState(false)}
+              />
+              <View className="max-h-[85%] px-3 pb-6">
+                <FilterModal
+                  buttonState={buttonState}
+                  filters={filters}
+                  setFilters={setFilters}
+                />
+              </View>
+            </View>
+          </Modal>
           <Text
             className={`mb-[6px] text-[24px] leading-[30px] text-[#17201f] ${fontsLoaded ? "font-lora-bold" : "font-serif font-bold"}`}
           >
@@ -81,6 +107,7 @@ const Discovery = () => {
             <Pressable
               className="h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#cac4d0] bg-[#17201f]"
               disabled={buttonState ? false : true}
+              onPress={() => setFilterState(!filterState)}
             >
               <Ionicons name={"options"} size={24} color="white" />
             </Pressable>
