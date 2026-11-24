@@ -4,14 +4,16 @@ import Checkbox from "expo-checkbox";
 
 type filterProps = {
   buttonState: string;
-  filters: Record<string, boolean>;
-  setFilters: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  filters: Record<string, Record<string, boolean>>;
+  setFilters: React.Dispatch<
+    React.SetStateAction<Record<string, Record<string, boolean>>>
+  >;
 };
 
 const filterCats: Record<string, string[]>[] = [
   {
     categories: ["Internship", "Volunteer", "Research", "New Grad"],
-    paid: ["Paid", "Unpaid"],
+    compensation: ["Paid"],
     workMode: ["Onsite", "Hybrid", "Remote"],
   },
   {
@@ -23,7 +25,7 @@ const filterCats: Record<string, string[]>[] = [
 ];
 
 const globalCats: Record<string, string[]> = {
-  eduLevel: ["High School", "Undergraduate", "Graduate"],
+  educationLevels: ["High School", "Undergraduate", "Graduate"],
   fields: [
     "Computer Science",
     "Engineering",
@@ -35,12 +37,14 @@ const globalCats: Record<string, string[]> = {
 
 const groupLabels: Record<string, string> = {
   categories: "Category",
-  paid: "Compensation",
+  compensation: "Compensation",
   workMode: "Work mode",
+  educationLevels: "Education Level",
+  fields: "Fields",
 };
 
 function FilterModal({ buttonState, filters, setFilters }: filterProps) {
-  console.log(filters);
+  console.log(Object.entries(filters));
   const index =
     buttonState === "Job/Work" ? 0 : buttonState === "Scholarships" ? 1 : 2;
   return (
@@ -76,14 +80,17 @@ function FilterModal({ buttonState, filters, setFilters }: filterProps) {
                   </Text>
                   <Checkbox
                     accessibilityLabel={option}
-                    color={filters[option] ? "#17201f" : undefined}
+                    color={filters[group]?.[option] ? "#17201f" : undefined}
                     style={{ width: 24, height: 24, borderRadius: 5 }}
                     hitSlop={10}
-                    value={filters[option] ?? false}
+                    value={filters[group]?.[option] ?? false}
                     onValueChange={(value) =>
                       setFilters((previous) => ({
                         ...previous,
-                        [option]: value,
+                        [group]: {
+                          ...filters[group],
+                          [option]: value,
+                        },
                       }))
                     }
                   />
@@ -92,6 +99,7 @@ function FilterModal({ buttonState, filters, setFilters }: filterProps) {
             </View>
           ),
         )}
+        <View className={`px-5 border-t border-[#dedcd5]`}></View>
         {Object.entries(globalCats).map(([group, options], groupIndex) => (
           <View
             key={group}
@@ -113,14 +121,17 @@ function FilterModal({ buttonState, filters, setFilters }: filterProps) {
                 </Text>
                 <Checkbox
                   accessibilityLabel={option}
-                  color={filters[option] ? "#17201f" : undefined}
+                  color={filters[group]?.[option] ? "#17201f" : undefined}
                   style={{ width: 24, height: 24, borderRadius: 5 }}
                   hitSlop={10}
-                  value={filters[option] ?? false}
+                  value={filters[group]?.[option] ?? false}
                   onValueChange={(value) =>
                     setFilters((previous) => ({
                       ...previous,
-                      [option]: value,
+                      [group]: {
+                        ...filters[group],
+                        [option]: value,
+                      },
                     }))
                   }
                 />

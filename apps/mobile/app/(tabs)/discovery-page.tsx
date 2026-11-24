@@ -8,7 +8,7 @@ import {
   Modal,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFonts, Lora_700Bold } from "@expo-google-fonts/lora";
 import PillButton from "../../src/components/pill-button";
@@ -22,6 +22,7 @@ import EventCard from "../../src/components/event-card";
 import FinancialCard from "../../src/components/financial-card";
 import { buttonColors } from "../../assets/colors";
 import FilterModal from "../../src/components/filter-modal";
+import { OpportunityView } from "@radar/contracts";
 const pillItems = [
   { cat: "Job/Work", icon: "briefcase-outline" },
   { cat: "Events", icon: "calendar-outline" },
@@ -30,12 +31,64 @@ const pillItems = [
 
 const Discovery = () => {
   const [buttonState, setButtonState] = useState("Job/Work");
+  const [searchState, setSearchState] = useState("");
   const [filterState, setFilterState] = useState(false);
-  const [filters, setFilters] = useState<Record<string, boolean>>({});
+  const [filters, setFilters] = useState<
+    Record<string, Record<string, boolean>>
+  >({});
   const [fontsLoaded] = useFonts({ Lora_700Bold });
   const { jData, jLoading, jError } = useJobs(buttonState);
   const { evData, evLoading, evError } = useEvents(buttonState);
   const { fiData, fiLoading, fiError } = useFinancials(buttonState);
+
+  const isJobsTab = buttonState === "Job/Work";
+
+  const opportunities = isJobsTab
+    ? [
+        ...(jData?.internships.data ?? []),
+        ...(jData?.research.data ?? []),
+        ...(jData?.volunteer.data ?? []),
+        ...(jData?.newGrad.data ?? []),
+      ]
+    : buttonState === "Events"
+      ? (evData?.hackathon.data ?? [])
+      : [
+          ...(fiData?.fellowship.data ?? []),
+          ...(fiData?.grant.data ?? []),
+          ...(fiData?.scholarship.data ?? []),
+        ];
+
+  const selectedOptions = (group: string) =>
+    Object.keys(filters[group] ?? {}).filter(
+      (option) => filters[group]?.[option],
+    );
+
+  const categories = selectedOptions("categories");
+  const educationLevels = selectedOptions("educationLevels");
+  const fields = selectedOptions("fields");
+  const workModes = isJobsTab
+    ? selectedOptions("workMode").map((option) => option.toLowerCase())
+    : [];
+  const paidOnly = isJobsTab && filters.compensation?.Paid === true;
+
+  const visibleResults = opportunities.filter(
+    (opportunity) =>
+      (categories.length === 0 ||
+        opportunity.categories.some(({ name }) => categories.includes(name))) &&
+      (educationLevels.length === 0 ||
+        opportunity.educationLevels.some(({ name }) =>
+          educationLevels.includes(name),
+        )) &&
+      (fields.length === 0 ||
+        opportunity.fields.some(({ name }) => fields.includes(name))) &&
+      (workModes.length === 0 ||
+        (opportunity.workMode !== null &&
+          workModes.includes(opportunity.workMode))) &&
+      (!paidOnly || opportunity.compensation?.isPaid === true) &&
+      (!searchState ||
+        opportunity.organization?.name.includes(searchState) ||
+        opportunity.title.includes(searchState)),
+  );
 
   const loading =
     buttonState === "Job/Work"
@@ -53,6 +106,7 @@ const Discovery = () => {
         : buttonState === "Scholarships"
           ? fiError
           : null;
+
   return (
     <>
       <SafeAreaView
@@ -90,6 +144,8 @@ const Discovery = () => {
           <View className="h-9 flex-row items-center gap-2 rounded-[5px] border border-[#dedcd5] bg-white px-[10px]">
             <Ionicons name={"search"} size={22} color="#85857d" />
             <TextInput
+              value={searchState}
+              onChangeText={setSearchState}
               placeholder="Search"
               placeholderTextColor="#85857d"
               className="h-full flex-1 py-0 text-[17px] leading-[22px] text-[#17201f]"
@@ -132,23 +188,7 @@ const Discovery = () => {
             }
             className={"flex-1 h-full"}
             contentContainerClassName="px-[10px] pb-4"
-            data={
-              buttonState === "Job/Work"
-                ? [
-                    ...(jData?.internships.data ?? []),
-                    ...(jData?.research.data ?? []),
-                    ...(jData?.volunteer.data ?? []),
-                  ]
-                : buttonState === "Events"
-                  ? [...(evData?.hackathon.data ?? [])]
-                  : buttonState === "Scholarships"
-                    ? [
-                        ...(fiData?.fellowship.data ?? []),
-                        ...(fiData?.grant.data ?? []),
-                        ...(fiData?.scholarship.data ?? []),
-                      ]
-                    : []
-            }
+            data={visibleResults}
             renderItem={({ item }) =>
               buttonState === "Job/Work" ? (
                 <JobCard opportunity={item} />
