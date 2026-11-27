@@ -2,10 +2,17 @@
 import { View, Text, ScrollView, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { Link } from "expo-router";
 import { OpportunityView } from "@radar/contracts";
 
-const EventCard = ({ opportunity }: { opportunity: OpportunityView }) => {
+const EventCard = ({
+  opportunity,
+  setSelectedOpportunity,
+}: {
+  opportunity: OpportunityView;
+  setSelectedOpportunity: React.Dispatch<
+    React.SetStateAction<OpportunityView | null>
+  >;
+}) => {
   const [saved, setSaved] = useState(false);
   return (
     <View className="mt-3 min-h-[194px] gap-[10px] rounded-2xl border border-[#dedcd5] bg-white p-4 shadow-[0px_5px_18px_0px_rgba(28,41,36,0.1)]">
@@ -44,13 +51,15 @@ const EventCard = ({ opportunity }: { opportunity: OpportunityView }) => {
               : "No deadline"}
           </Text>
         </View>
-        <Link
-          href="/"
-          className="text-[11px] font-semibold leading-[15px] text-[#7958a8]"
+        <Pressable
+          className="shrink-0 flex-row items-center gap-1"
+          onPress={() => setSelectedOpportunity(opportunity)}
         >
-          View details{" "}
+          <Text className="text-[11px] font-semibold leading-[15px] text-[#7958a8]">
+            View details
+          </Text>
           <Ionicons name={"arrow-forward"} size={15} color="#7958a8" />
-        </Link>
+        </Pressable>
       </View>
     </View>
   );

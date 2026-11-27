@@ -32,19 +32,19 @@ export function useJobs(buttonState: string) {
       try {
         const [internships, research, volunteer, newGrad] = await Promise.all([
           api.opportunities.list(
-            { limit: 20, category: "internship" },
+            { limit: undefined, category: "internship" },
             { signal },
           ),
           api.opportunities.list(
-            { limit: 20, category: "research" },
+            { limit: undefined, category: "research" },
             { signal },
           ),
           api.opportunities.list(
-            { limit: 20, category: "volunteer" },
+            { limit: undefined, category: "volunteer" },
             { signal },
           ),
           api.opportunities.list(
-            { limit: 20, category: "new-grad" },
+            { limit: undefined, category: "new-grad" },
             { signal },
           ),
         ]);
@@ -84,7 +84,7 @@ export function useEvents(buttonState: string) {
       try {
         const [hackathon] = await Promise.all([
           api.opportunities.list(
-            { limit: 20, category: "hackathon" },
+            { limit: undefined, category: "hackathon" },
             { signal },
           ),
         ]);
@@ -125,11 +125,11 @@ export function useFinancials(buttonState: string) {
         const [grant, fellowship, scholarship] = await Promise.all([
           api.opportunities.list({ limit: 20, category: "grant" }, { signal }),
           api.opportunities.list(
-            { limit: 20, category: "fellowship" },
+            { limit: undefined, category: "fellowship" },
             { signal },
           ),
           api.opportunities.list(
-            { limit: 20, category: "scholarship" },
+            { limit: undefined, category: "scholarship" },
             { signal },
           ),
         ]);
@@ -152,4 +152,13 @@ export function useFinancials(buttonState: string) {
   }, [buttonState]);
 
   return { fiData, fiLoading, fiError };
+}
+
+export function loadSavedOpps() {
+  const api = useApi();
+  const [savedData, setSavedData] = useState<OpportunityListResponse | null>(
+    null,
+  );
+  const [savedError, setSavedError] = useState<Error | null>(null);
+  const [savedLoading, setSavedLoading] = useState(false);
 }

@@ -41,7 +41,9 @@ export default function TabsLayout() {
             <Ionicons
               name={focused ? "search-circle" : "search-circle-outline"}
               size={24}
-              color={typeof color === "number" ? undefined : (color ?? undefined)}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
             />
           ),
         }}
@@ -55,26 +57,26 @@ export default function TabsLayout() {
             <Ionicons
               name={focused ? "calendar-number" : "calendar-number-outline"}
               size={24}
-              color={typeof color === "number" ? undefined : (color ?? undefined)}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
             />
           ),
         }}
       />
 
       <Tabs.Screen
-        name="notifications"
+        name="saved"
         options={{
-          title: "Notifications",
-          tabBarLabel: "Notifications",
+          title: "Saved",
+          tabBarLabel: "Saved",
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={
-                focused
-                  ? "notifications-circle"
-                  : "notifications-circle-outline"
-              }
+              name={focused ? "save" : "save-outline"}
               size={24}
-              color={typeof color === "number" ? undefined : (color ?? undefined)}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
             />
           ),
         }}
@@ -89,7 +91,9 @@ export default function TabsLayout() {
             <Ionicons
               name={focused ? "person" : "person-outline"}
               size={24}
-              color={typeof color === "number" ? undefined : (color ?? undefined)}
+              color={
+                typeof color === "number" ? undefined : (color ?? undefined)
+              }
             />
           ),
         }}

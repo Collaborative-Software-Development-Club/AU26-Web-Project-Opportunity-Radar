@@ -9,7 +9,10 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState, useEffect } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { useFonts, Lora_700Bold } from "@expo-google-fonts/lora";
 import PillButton from "../../src/components/pill-button";
 import {
@@ -23,6 +26,9 @@ import FinancialCard from "../../src/components/financial-card";
 import { buttonColors } from "../../assets/colors";
 import FilterModal from "../../src/components/filter-modal";
 import { OpportunityView } from "@radar/contracts";
+import JobDisplay from "../../src/components/job-display";
+import EventDisplay from "../../src/components/event-display";
+import FinancialDisplay from "../../src/components/financial-display";
 const pillItems = [
   { cat: "Job/Work", icon: "briefcase-outline" },
   { cat: "Events", icon: "calendar-outline" },
@@ -30,12 +36,21 @@ const pillItems = [
 ] as const;
 
 const Discovery = () => {
+  const insets = useSafeAreaInsets();
   const [buttonState, setButtonState] = useState("Job/Work");
   const [searchState, setSearchState] = useState("");
   const [filterState, setFilterState] = useState(false);
   const [filters, setFilters] = useState<
     Record<string, Record<string, boolean>>
   >({});
+  const [selectedOpportunity, setSelectedOpportunity] =
+    useState<OpportunityView | null>(null);
+  const SelectedDisplay =
+    buttonState === "Job/Work"
+      ? JobDisplay
+      : buttonState === "Events"
+        ? EventDisplay
+        : FinancialDisplay;
   const [fontsLoaded] = useFonts({ Lora_700Bold });
   const { jData, jLoading, jError } = useJobs(buttonState);
   const { evData, evLoading, evError } = useEvents(buttonState);
@@ -127,7 +142,10 @@ const Discovery = () => {
                 accessibilityLabel="Close filters"
                 onPress={() => setFilterState(false)}
               />
-              <View className="max-h-[85%] px-3 pb-6">
+              <View
+                className="max-h-[85%] px-3 pb-6"
+                style={{ paddingBottom: insets.bottom }}
+              >
                 <FilterModal
                   buttonState={buttonState}
                   filters={filters}
@@ -136,6 +154,14 @@ const Discovery = () => {
               </View>
             </View>
           </Modal>
+
+          {selectedOpportunity && (
+            <SelectedDisplay
+              opportunity={selectedOpportunity}
+              onClose={() => setSelectedOpportunity(null)}
+            />
+          )}
+
           <Text
             className={`mb-[6px] text-[24px] leading-[30px] text-[#17201f] ${fontsLoaded ? "font-lora-bold" : "font-serif font-bold"}`}
           >
@@ -191,11 +217,20 @@ const Discovery = () => {
             data={visibleResults}
             renderItem={({ item }) =>
               buttonState === "Job/Work" ? (
-                <JobCard opportunity={item} />
+                <JobCard
+                  opportunity={item}
+                  setSelectedOpportunity={setSelectedOpportunity}
+                />
               ) : buttonState === "Events" ? (
-                <EventCard opportunity={item} />
+                <EventCard
+                  opportunity={item}
+                  setSelectedOpportunity={setSelectedOpportunity}
+                />
               ) : (
-                <FinancialCard opportunity={item} />
+                <FinancialCard
+                  opportunity={item}
+                  setSelectedOpportunity={setSelectedOpportunity}
+                />
               )
             }
             keyExtractor={(item) => item.id.toString()}

@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, ScrollView } from "react-native";
 import Checkbox from "expo-checkbox";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type filterProps = {
   buttonState: string;
@@ -44,7 +45,7 @@ const groupLabels: Record<string, string> = {
 };
 
 function FilterModal({ buttonState, filters, setFilters }: filterProps) {
-  console.log(Object.entries(filters));
+  const insets = useSafeAreaInsets();
   const index =
     buttonState === "Job/Work" ? 0 : buttonState === "Scholarships" ? 1 : 2;
   return (
@@ -57,7 +58,7 @@ function FilterModal({ buttonState, filters, setFilters }: filterProps) {
           Filters
         </Text>
       </View>
-      <ScrollView>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
         {Object.entries(filterCats[index]).map(
           ([group, options], groupIndex) => (
             <View

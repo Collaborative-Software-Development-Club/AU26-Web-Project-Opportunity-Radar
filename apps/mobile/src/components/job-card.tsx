@@ -7,7 +7,15 @@ import { Link } from "expo-router";
 import { OpportunityView } from "@radar/contracts";
 import { categoryColors, fieldColors, eduLvlColors } from "../../assets/colors";
 
-const JobCard = ({ opportunity }: { opportunity: OpportunityView }) => {
+const JobCard = ({
+  opportunity,
+  setSelectedOpportunity,
+}: {
+  opportunity: OpportunityView;
+  setSelectedOpportunity: React.Dispatch<
+    React.SetStateAction<OpportunityView | null>
+  >;
+}) => {
   const [saved, setSaved] = useState(false);
   return (
     <View className="mt-3 min-h-[194px] gap-[10px] rounded-2xl border border-[#dedcd5] bg-white p-4 shadow-[0px_5px_18px_0px_rgba(28,41,36,0.1)]">
@@ -61,6 +69,12 @@ const JobCard = ({ opportunity }: { opportunity: OpportunityView }) => {
             : "Unpaid"}
         </Text>
 
+        {opportunity.workMode && (
+          <Text className="self-start rounded-xl bg-[#e4f2f5] px-[9px] py-[6px] text-[10px] font-semibold leading-3 text-[#326c7d]">
+            {opportunity.workMode}
+          </Text>
+        )}
+
         {opportunity.educationLevels.map((value, index) => (
           <Text
             key={value.id}
@@ -102,13 +116,16 @@ const JobCard = ({ opportunity }: { opportunity: OpportunityView }) => {
               : "No deadline"}
           </Text>
         </View>
-        <Link href="/">
+        <Pressable
+          className="shrink-0 flex-row items-center gap-1"
+          onPress={() => setSelectedOpportunity(opportunity)}
+        >
           <Text className="text-[11px] font-semibold leading-[15px] text-[#137b77]">
-            View details{" "}
+            View details
           </Text>
 
           <Ionicons name={"arrow-forward"} size={15} color="#137b77" />
-        </Link>
+        </Pressable>
       </View>
     </View>
   );
