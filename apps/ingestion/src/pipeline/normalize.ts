@@ -264,7 +264,7 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 	const text = freehireText(job.description);
 	const description = text.length > DESCRIPTION_PREVIEW_LENGTH ? `${text.slice(0, DESCRIPTION_PREVIEW_LENGTH).replace(/\s+\S*$/, '')}…` : text;
 	const pay = freehireCompensation(job.enrichment);
-	const enrichment = (job.enrichment ?? {}) as { category?: unknown; education_level?: unknown; requirements?: unknown };
+	const enrichment = (job.enrichment ?? {}) as { category?: unknown; education_level?: unknown; requirements?: unknown; summary?: unknown };
 	const field = FREEHIRE_FIELDS.get(freehireText(enrichment.category));
 	const requirements = Array.isArray(enrichment.requirements)
 		? enrichment.requirements.map(item => freehireText((item as { text?: unknown } | null)?.text)) : [];
@@ -276,7 +276,7 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 	return {
 		title,
 		slug: `${FREEHIRE_SOURCE_NAME}-${publicSlug.toLowerCase()}`,
-		summary: null,
+		summary: freehireText(enrichment.summary) || null,
 		description: description || null,
 		applicationUrl: url,
 		sourceUrl: `https://freehire.me/jobs/${encodeURIComponent(publicSlug)}`,

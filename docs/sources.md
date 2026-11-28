@@ -61,6 +61,7 @@ Run a source with `npm run ingest -w @radar/ingestion -- <source> [options]`. Ev
 | Field | Source |
 | -------------- | -------------- |
 | title | `title` |
+| summary | `enrichment.summary`, a few sentences that Freehire's model writes about the posting, trimmed. `null` when Freehire gives none, which is most postings: 38 of the 400 hits fetched on 2026-11-28 had one, at most 390 characters long. The opportunity search (`q`) matches the title and the summary, so a word in the summary also finds the row |
 | description | `description`, the full posting as plain text. Ingestion stores only the first 1,000 characters, cut at a word and ending in "…", because the opportunity list returns the description of every row. It reads the full text to find the education levels and does not store it |
 | deadline | none: always `null` today (see "Application deadlines" below) |
 | location | `cities` and `countries`; state names come from `location`. A posting with more than one country keeps countries only |

@@ -107,6 +107,16 @@ test('stores a preview of a long description and matches education levels on the
 	assert.deepEqual(opportunity.educationLevels, ['PhD']);
 });
 
+test('takes the summary from enrichment.summary, or null when it is missing or blank', () => {
+	const job = jobs[4]!;
+	const summary = (value: unknown) => normalizeFreehire({ kind: 'internship', job: { ...job, enrichment: { ...(job.enrichment as object), summary: value } } }).summary;
+	assert.equal(summary('  A 10-week product marketing internship in New York City.\n'), 'A 10-week product marketing internship in New York City.');
+	assert.equal(summary('   '), null);
+	assert.equal(summary(undefined), null);
+	assert.equal(summary(42), null);
+	assert.equal(normalizeFreehire({ kind: 'internship', job: { ...job, enrichment: undefined } }).summary, null);
+});
+
 test('files new-grad hits under their own category and marks closed postings', () => {
 	const opportunity = normalizeFreehire({ kind: 'new-grad', job: { ...jobs[2]!, closed_at: '2026-11-04T00:00:00Z' } });
 	assert.deepEqual(opportunity.category, { slug: 'new-grad', name: 'New Grad' });
