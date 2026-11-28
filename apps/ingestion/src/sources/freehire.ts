@@ -1,7 +1,8 @@
 import { politeFetch, type PoliteFetchOptions } from './politeFetch';
 
 export const FREEHIRE_SOURCE_NAME = 'freehire';
-export const FREEHIRE_SEARCH_URL = 'https://freehire.me/api/v1/jobs/search';
+// The agent search takes the same query and filters as /jobs/search and returns each hit's full description, not a preview.
+export const FREEHIRE_SEARCH_URL = 'https://freehire.me/api/v1/agent/jobs/search';
 const PAGE_SIZE = 100;
 const MAX_DEPTH = 10_000;
 
@@ -40,6 +41,7 @@ export function freehireSearchUrl(q: string, offset: number, limit: number, post
 		posted_within_days: String(postedWithinDays),
 		limit: String(limit),
 		offset: String(offset),
+		description_format: 'text',
 	});
 	return `${FREEHIRE_SEARCH_URL}?${params}`;
 }

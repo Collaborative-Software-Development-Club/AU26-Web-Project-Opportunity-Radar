@@ -28,7 +28,8 @@ test('runs both title searches with the US + recency filters', async () => {
 
 	assert.deepEqual(api.requested.map(url => url.searchParams.get('q')), [FREEHIRE_QUERIES.internship, FREEHIRE_QUERIES['new-grad']]);
 	for (const url of api.requested) {
-		assert.equal(url.origin + url.pathname, 'https://freehire.me/api/v1/jobs/search');
+		assert.equal(url.origin + url.pathname, 'https://freehire.me/api/v1/agent/jobs/search');
+		assert.equal(url.searchParams.get('description_format'), 'text');
 		assert.equal(url.searchParams.get('q_fields'), 'title');
 		assert.equal(url.searchParams.get('countries'), 'us');
 		assert.equal(url.searchParams.get('posted_within_days'), '7');
@@ -94,6 +95,16 @@ test('normalizes a real hit into an active opportunity with plain-text descripti
 	assert.deepEqual(opportunity.category, { slug: 'internship', name: 'Internship' });
 	assert.ok(opportunity.description?.startsWith('Your Impact at LILA'));
 	assert.doesNotMatch(opportunity.description ?? '', /<[a-z]/i);
+});
+
+test('stores a preview of a long description and matches education levels on the full text', () => {
+	const description = `${'Build things with the team. '.repeat(40)}Pursuing a PhD in Physics.`;
+	const opportunity = normalizeFreehire({ kind: 'internship', job: { ...jobs[0]!, description } });
+	const stored = opportunity.description ?? '';
+
+	assert.ok(stored.length <= 1001 && stored.endsWith('…'));
+	assert.ok(description.startsWith(stored.slice(0, -1)));
+	assert.deepEqual(opportunity.educationLevels, ['Graduate']);
 });
 
 test('files new-grad hits under their own category and marks closed postings', () => {
@@ -188,5 +199,5 @@ test('reads education levels from the requirements and description, not enrichme
 	}).educationLevels;
 	assert.deepEqual(withRequirements([{ text: "Pursuing a Bachelor's degree in Business", priority: 'required' }, null]), ['Undergraduate']);
 	assert.deepEqual(withRequirements(undefined), []);
-	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, description: '<p>MBA candidates welcome</p>' } }).educationLevels, ['Graduate']);
+	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, description: 'MBA candidates welcome' } }).educationLevels, ['Graduate']);
 });

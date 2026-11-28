@@ -46,11 +46,11 @@ Run a source with `npm run ingest -w @radar/ingestion -- <source> [options]`. Ev
 
 - **Run:** `npm run ingest -w @radar/ingestion -- freehire [--posted-within-days=7] [--max-results=N]` (`--max-results` caps each query)
 
-- **URL:** <https://freehire.me/api/v1/jobs/search> (API docs: <https://freehire.me/docs/api>, schema: <https://freehire.me/openapi.yaml>)
+- **URL:** <https://freehire.me/api/v1/agent/jobs/search> (API docs: <https://freehire.me/docs/api>, schema: <https://freehire.me/openapi.yaml>)
 
-- **Access Method:** Freehire's public JSON search API, called with `politeFetch` and no API key. Two title-only queries (`FREEHIRE_QUERIES` in `src/sources/freehire.ts`), one for internships and one for new-grad roles, with `countries=us` and `posted_within_days`. The internship query runs first, so a posting that matches both is filed as an internship. The client throws if the response lists `meta.ignored_params` or `meta.ignored_values`, because Freehire drops an unknown filter silently and would return the whole catalogue.
+- **Access Method:** Freehire's public JSON search API, called with `politeFetch` and no API key. Two title-only queries (`FREEHIRE_QUERIES` in `src/sources/freehire.ts`), one for internships and one for new-grad roles, with `countries=us` and `posted_within_days`. The internship query runs first, so a posting that matches both is filed as an internship. The agent search takes the same query and filters as `/jobs/search` and returns the full description of each hit, and `description_format=text` asks for it as plain text. The client throws if the response lists `meta.ignored_params` or `meta.ignored_values`, because Freehire drops an unknown filter silently and would return the whole catalogue.
 
-- **Rate Limit:** 100 hits per page, at most one request per second per host, stopping at Freehire's 10,000-result depth for each query. Freehire allows 300 requests per minute without a key (`llms.txt`).
+- **Rate Limit:** 100 hits per page, at most one request per second per host, stopping at Freehire's 10,000-result depth for each query. Freehire allows 300 requests per minute without a key, and the agent search counts toward the same limit (`llms.txt`). A page of 100 hits with full descriptions is about 0.6 to 0.8 MB.
 
 - **Terms:** see "Terms and robots.txt" below. Without an API plan, the API is for personal and non-commercial use only.
 
@@ -61,7 +61,7 @@ Run a source with `npm run ingest -w @radar/ingestion -- <source> [options]`. Ev
 | Field | Source |
 | -------------- | -------------- |
 | title | `title` |
-| description | `description` (a truncated HTML preview, about 1,000 characters at most), stored as plain text |
+| description | `description`, the full posting as plain text. Ingestion stores only the first 1,000 characters, cut at a word and ending in "…", because the opportunity list returns the description of every row. It reads the full text to find the education levels and does not store it |
 | deadline | none: always `null` today (see "Application deadlines" below) |
 | location | `cities` and `countries`; state names come from `location`. A posting with more than one country keeps countries only |
 | workMode | `work_mode` when it is `remote`, `hybrid` or `onsite` |

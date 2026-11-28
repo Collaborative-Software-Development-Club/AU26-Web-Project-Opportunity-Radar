@@ -1,4 +1,3 @@
-import * as cheerio from 'cheerio';
 import { FREEHIRE_SOURCE_NAME, type FreehireRecord } from '../sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME, type GrantsGovSearchHit } from '../sources/grants-gov';
 import type { RawOpportunity } from '../sources/types';
@@ -156,6 +155,7 @@ export const educationLevelsIn = (text: string): string[] =>
 	DEGREE_PATTERNS.filter(([, words, abbreviations]) => words.test(text) || abbreviations.test(text)).map(([level]) => level);
 
 const freehireText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const DESCRIPTION_PREVIEW_LENGTH = 1000;
 const freehireStrings = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map(item => item.trim()) : [];
 
@@ -241,13 +241,15 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 	if (!/^https?:$/.test(URL.parse(url)?.protocol ?? '')) throw new Error(`Freehire job ${publicSlug} has an invalid url.`);
 
 	const postedAt = typeof job.posted_at === 'string' ? new Date(job.posted_at) : null;
-	// Search returns a truncated HTML preview; store it as plain text like the other sources.
-	const description = typeof job.description === 'string' ? cheerio.load(job.description).text().trim() : '';
+	// The agent search returns the whole posting as plain text. The API list returns the description of every row, so only
+	// a preview is stored, cut at a word; the education levels are matched on the full text.
+	const text = freehireText(job.description);
+	const description = text.length > DESCRIPTION_PREVIEW_LENGTH ? `${text.slice(0, DESCRIPTION_PREVIEW_LENGTH).replace(/\s+\S*$/, '')}…` : text;
 	const pay = freehireCompensation(job.enrichment);
 	const enrichment = (job.enrichment ?? {}) as { category?: unknown; requirements?: unknown };
 	const field = FREEHIRE_FIELDS.get(freehireText(enrichment.category));
-	// The description is cut at about 1,000 characters, so the requirements list is read too; enrichment.education_level is
-	// only the highest degree accepted, so it is not used.
+	// The requirements list is read with the full text; enrichment.education_level is only the highest degree accepted, so it
+	// is not used.
 	const requirements = Array.isArray(enrichment.requirements)
 		? enrichment.requirements.map(item => freehireText((item as { text?: unknown } | null)?.text)) : [];
 	const workMode = job.work_mode === 'remote' || job.work_mode === 'hybrid' || job.work_mode === 'onsite' ? job.work_mode : null;
@@ -271,7 +273,7 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 		workMode,
 		locations: freehireLocations(job),
 		fields: field ? [field] : [],
-		educationLevels: educationLevelsIn([description, ...requirements].join('\n')),
+		educationLevels: educationLevelsIn([text, ...requirements].join('\n')),
 		compensation: pay.compensation,
 	};
 }
