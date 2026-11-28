@@ -1,11 +1,12 @@
 import boards from './ats-boards.json';
 import { politeFetch, type PoliteFetchOptions } from './politeFetch';
+import { studentRole, type StudentRole } from './student-role';
 
 export const ATS_BOARDS_SOURCE_NAME = 'ats-boards';
 
 export type AtsName = 'greenhouse' | 'lever' | 'ashby';
 export type AtsBoard = { employer: string; ats: AtsName; token: string };
-export type AtsKind = 'internship' | 'new-grad';
+export type AtsKind = StudentRole;
 // One posting as its ATS returns it; normalizeAtsPosting reads the keys.
 export type AtsPosting = { [key: string]: unknown };
 export type AtsRecord = { board: AtsBoard; kind: AtsKind; posting: AtsPosting };
@@ -31,24 +32,12 @@ const BOARD_APIS: Record<AtsName, { url: (token: string) => string; postings: (p
 
 export const atsBoardUrl = ({ ats, token }: AtsBoard): string => BOARD_APIS[ats].url(encodeURIComponent(token));
 
-// A student word that only describes a staff job is no signal: "Intern Experience", "Internship Program Manager",
-// "Early Career Recruiting". The same word after a dash or a comma is a team, so "New Grad - Recruiting Coordinator" stays.
-// "Entry level" always names the level of the job itself, so "Entry Level Recruiter" stays too.
-const STAFF_JOB = String.raw`(?!\s+(?:experience|recruit\w*|talent|coordinator|program(?:me)?s?\s+(?:manager|lead|coordinator|director)))`;
-// Whole words only: "Internal Tools Engineer" and "International Sales" are not internships.
-const INTERNSHIP = new RegExp(String.raw`\b(?:intern|interns|internship|internships|co-?op)\b${STAFF_JOB}`, 'i');
-const NEW_GRAD = new RegExp(String.raw`(?:\b(?:new|university|college|recent)[- ]grad(?:uate)?s?|\bearly[- ]careers?)\b${STAFF_JOB}|\bentry[- ]level\b`, 'i');
-
-// Internship is checked first, so a posting that carries both signals is filed as an internship, as in Freehire.
-// A level in the title ("Engineer II - New Grad", "Senior Engineer - PhD Early Career") does not drop a posting: the samples
-// show these are entry roles.
+// The shared role check, with the type each ATS gives a posting: Lever's commitment is the employer's own label
+// ("Internship", "Intern", "Internship/Co-op"), and Ashby's employmentType is the value "Intern".
 export function studentKind({ ats }: AtsBoard, posting: AtsPosting): AtsKind | null {
-	const title = ats === 'lever' ? posting.text : posting.title;
-	// Lever's commitment is the employer's own label ("Internship", "Intern", "Internship/Co-op"); Ashby's employmentType is the value "Intern".
-	const type = ats === 'lever' ? (posting.categories as { commitment?: unknown } | null)?.commitment : posting.employmentType;
-	if (typeof title !== 'string') return null;
-	if (INTERNSHIP.test(title) || (typeof type === 'string' && INTERNSHIP.test(type))) return 'internship';
-	return NEW_GRAD.test(title) ? 'new-grad' : null;
+	return ats === 'lever'
+		? studentRole(posting.text, (posting.categories as { commitment?: unknown } | null)?.commitment)
+		: studentRole(posting.title, posting.employmentType);
 }
 
 export async function fetchAtsBoard(board: AtsBoard, fetchOptions: PoliteFetchOptions = {}): Promise<AtsPosting[]> {

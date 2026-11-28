@@ -1,4 +1,5 @@
 import { politeFetch, type PoliteFetchOptions } from './politeFetch';
+import { studentRole, type StudentRole } from './student-role';
 
 export const FREEHIRE_SOURCE_NAME = 'freehire';
 // The agent search takes the same query and filters as /jobs/search and returns each hit's full description, not a preview.
@@ -6,10 +7,10 @@ export const FREEHIRE_SEARCH_URL = 'https://freehire.me/api/v1/agent/jobs/search
 const PAGE_SIZE = 100;
 const MAX_DEPTH = 10_000;
 
-export type FreehireKind = 'internship' | 'new-grad';
+export type FreehireKind = StudentRole;
 
-// Title-only searches: Freehire's employment_type/seniority facets are too noisy (sales reps tagged as internships)
-// Internship runs first, so a posting matching both is filed as an internship
+// Title-only searches: Freehire's employment_type/seniority facets are too noisy (sales reps tagged as internships).
+// The queries only find the hits. The shared role check on the title decides whether a hit loads and under which category.
 export const FREEHIRE_QUERIES: Record<FreehireKind, string> = {
 	// "co-op" is quoted: unquoted it splits into co + op, and "co" matches every ", CO" (Colorado) title.
 	internship: 'intern OR internship OR "co-op"',
@@ -78,7 +79,9 @@ export async function fetchFreehirePage(
 	return { jobs: payload.data as FreehireJob[], total };
 }
 
-// Runs each query in turn, de-duplicating by public_slug; maxResults caps each query, not the whole run.
+// Runs each query in turn, de-duplicating by public_slug; maxResults caps the hits kept from each query, not the whole run.
+// A hit whose title names no student role is left out and is not counted in `skipped`: Freehire matches quoted words
+// loosely, so the queries also return "Internship Program Manager" and "Early to Mid Career" roles.
 export async function extractFreehire(options: {
 	postedWithinDays: number;
 	maxResults?: number;
@@ -101,8 +104,10 @@ export async function extractFreehire(options: {
 					options.onInvalidJob?.(job, kind);
 					continue;
 				}
-				if (records.has(slug)) continue;
-				records.set(slug, { kind, job });
+				// The title names the category, not the query: "New Grad - Engineering (internship)" comes from the new-grad query.
+				const role = studentRole(job.title);
+				if (records.has(slug) || !role) continue;
+				records.set(slug, { kind: role, job });
 				taken += 1;
 			}
 			if (page.jobs.length < PAGE_SIZE || offset + PAGE_SIZE >= page.total) break;

@@ -37,7 +37,7 @@ test('runs both title searches with the US + recency filters', async () => {
 	}
 });
 
-test('pages until total, de-duplicates by slug, and files overlaps as internships', async () => {
+test('pages until total, de-duplicates by slug, and files each hit by its title', async () => {
 	const fullPage = [jobs[0], jobs[1], ...Array.from({ length: 98 }, (_, i) => ({ ...jobs[0], public_slug: `filler-${i}` }))];
 	const api = fakeApi({
 		[FREEHIRE_QUERIES.internship]: [{ data: fullPage, total: 101 }, { data: [jobs[2]], total: 101 }],
@@ -51,9 +51,47 @@ test('pages until total, de-duplicates by slug, and files overlaps as internship
 	assert.deepEqual(records.filter(r => !String(r.job.public_slug).startsWith('filler-')).map(r => [r.job.public_slug, r.kind]), [
 		[jobs[0]!.public_slug, 'internship'],
 		[jobs[1]!.public_slug, 'internship'],
-		[jobs[2]!.public_slug, 'internship'],
+		// "Early-Career Geotechnical Engineer - 2027 Graduate": the internship query returned it first, and the title says new grad.
+		[jobs[2]!.public_slug, 'new-grad'],
 		[jobs[3]!.public_slug, 'new-grad'],
 	]);
+});
+
+test('keeps a hit only when its title names a student role, without counting a dropped hit as skipped', async () => {
+	const hits = (titles: string[]) => titles.map(title => ({ ...jobs[0], public_slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title }));
+	const api = fakeApi({
+		[FREEHIRE_QUERIES.internship]: [{
+			data: hits(['Internship Program Manager', 'Software Engineering Intern', 'Internship Coordinator', 'Mechanical Engineering Co-op']),
+			total: 4,
+		}],
+		[FREEHIRE_QUERIES['new-grad']]: [{
+			data: hits([
+				'Early Career Recruiter', 'Software Engineer, New Grad', 'New Grad - Engineering (internship)', 'Graduate Deep Learning Researcher - New York',
+				'Early-Mid Career R&D S&E, Electrical Engineer', 'Rotorcraft Flight Dynamics Engineer (Early to Mid Career)', 'Graduate Program Manager - New York',
+				'Graduate School Advisor, New York University', 'Entry Level Analyst - Recent Graduates', 'Early Career Talent Advisor (Campus/University Recruiter)',
+			]),
+			total: 10,
+		}],
+	});
+	const { records, skipped } = await extractFreehire({ postedWithinDays: 7, fetchOptions: api.fetchOptions });
+
+	assert.equal(skipped, 0);
+	assert.deepEqual(records.map(r => [r.job.title, r.kind]), [
+		['Software Engineering Intern', 'internship'],
+		['Mechanical Engineering Co-op', 'internship'],
+		['Software Engineer, New Grad', 'new-grad'],
+		// The new-grad query found it, and the title says internship.
+		['New Grad - Engineering (internship)', 'internship'],
+		['Graduate Deep Learning Researcher - New York', 'new-grad'],
+		['Entry Level Analyst - Recent Graduates', 'new-grad'],
+	]);
+	assert.deepEqual(normalizeFreehire(records[3]!).category, { slug: 'internship', name: 'Internship' });
+
+	// The cap counts the hits that are kept.
+	const capped = await extractFreehire({ postedWithinDays: 7, maxResults: 1, fetchOptions: fakeApi({
+		[FREEHIRE_QUERIES.internship]: [{ data: hits(['Internship Program Manager', 'Software Engineering Intern', 'Mechanical Engineering Co-op']), total: 3 }],
+	}).fetchOptions });
+	assert.deepEqual(capped.records.map(r => r.job.title), ['Software Engineering Intern']);
 });
 
 test('caps each query separately and skips hits without a slug', async () => {

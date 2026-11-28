@@ -66,11 +66,18 @@ test('reads a student role from whole words in the title, and never from "Intern
 		'University Graduate, Hardware', 'Analyst (Recent Graduates)', 'College Grad 2027 - Sales', 'Software Engineer, Early Career (AI)',
 		'Early-Career Researcher', '2027 Early Careers Programme',
 		'Associate Consultant - Entry-Level Technology Consulting', 'Entry Level Software Engineer', 'Technical Recruiter (Entry Level)',
+		// "Graduate" before a role word.
+		'Graduate Deep Learning Researcher - New York', 'Graduate Software Engineer', 'Graduate Analyst', 'Graduate Nurse', 'Graduate Programmer',
 	]) assert.equal(kind(title), 'new-grad', title);
 	for (const title of [
 		'Internal Tools Engineer', 'International Sales', 'Backend Engineer, Internationalisation', 'Head of Americas Internal Audit',
 		'Internist', 'Key Account Director, Campus', 'Graduate Program Manager', 'Senior Software Engineer',
 		'Cooperative Programs Lead', 'Renewable Energy Analyst', 'Junior Payroll Specialist', 'Early-Mid Career Electrical Engineer',
+		'Rotorcraft Flight Dynamics Engineer (Early to Mid Career)',
+		// "Graduate" in a job about graduates, as a school or a kind of student, and with no role word after it.
+		'Graduate Recruiter', 'Graduate Admissions Coordinator', 'Graduate School Advisor', 'Graduate School Data Analyst',
+		'Graduate Student Researcher', 'Graduate Program Analyst', 'Graduate Research Assistant', 'Post-Graduate Researcher',
+		'Undergraduate Research Analyst', 'Software Engineer, Graduate',
 	]) assert.equal(kind(title), null, title);
 	assert.equal(studentKind(stripe, {}), null);
 });
