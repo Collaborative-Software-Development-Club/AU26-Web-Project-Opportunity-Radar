@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { dedupeKey } from '../src/pipeline/dedupe';
+import { normalizeAtsPosting, normalizeFreehire } from '../src/pipeline/normalize';
+import { loadOpportunities, type OpportunityStore } from '../src/pipeline/persist';
 import {
-	ATS_BOARDS, atsBoardUrl, extractAtsBoards, studentKind, type AtsBoard, type AtsPosting,
+	ATS_BOARDS, atsBoardUrl, extractAtsBoards, studentKind, type AtsBoard, type AtsKind, type AtsPosting,
 } from '../src/sources/ats-boards';
 import { resetPoliteFetchState } from '../src/sources/politeFetch';
 
@@ -140,4 +143,229 @@ test('stops at maxResults without requesting further boards, and skips unlisted 
 	const unlisted = JSON.stringify({ jobs: [{ ...ashby[0], isListed: false }, ashby[1]] });
 	const hidden = await extractAtsBoards({ boards: [skydio], fetchOptions: fakeApi(new Map([[atsBoardUrl(skydio), unlisted]])).fetchOptions });
 	assert.deepEqual(hidden.records.map(record => record.posting.title), ['Product Design Engineer (Early Career)']);
+});
+
+const greenhouse = (JSON.parse(body('greenhouse-stripe')) as { jobs: AtsPosting[] }).jobs;
+const lever = JSON.parse(body('lever-palantir')) as AtsPosting[];
+const NOW = new Date('2026-11-28T00:00:00Z');
+const normalize = (board: AtsBoard, posting: AtsPosting, kind: AtsKind = 'internship') => normalizeAtsPosting({ board, kind, posting }, NOW);
+
+test('normalizes a Greenhouse posting: escaped HTML to text, offices as the location fallback', () => {
+	const opportunity = normalize(stripe, greenhouse[0]!);
+
+	assert.equal(opportunity.title, 'Data Analyst, Intern');
+	assert.equal(opportunity.externalId, 'greenhouse:stripe:8194291');
+	assert.equal(opportunity.slug, 'ats-boards-greenhouse-stripe-8194291');
+	assert.equal(opportunity.applicationUrl, 'https://stripe.com/jobs/search?gh_jid=8194291');
+	assert.equal(opportunity.sourceUrl, opportunity.applicationUrl);
+	assert.equal(opportunity.sourceName, 'ats-boards');
+	assert.equal(opportunity.sourceType, 'api');
+	assert.equal(opportunity.status, 'active');
+	assert.equal(opportunity.postedAt?.toISOString(), '2026-10-01T15:05:29.000Z');
+	assert.equal(opportunity.applicationDeadline, null);
+	assert.deepEqual(opportunity.category, { slug: 'internship', name: 'Internship' });
+	assert.deepEqual(opportunity.organization, { name: 'Stripe', slug: 'stripe' });
+	assert.equal(opportunity.summary, null);
+	assert.equal(opportunity.fields, undefined);
+	assert.equal(opportunity.compensation, null);
+	assert.equal(opportunity.compensationText, null);
+	assert.equal(opportunity.workMode, null);
+	// `content` arrives as "&lt;h2&gt;Who we are&lt;/h2&gt;…": headings and paragraphs end up on their own lines.
+	assert.ok(opportunity.description?.startsWith('Who we are\nAbout Stripe\nStripe is a technology company'));
+	assert.doesNotMatch(opportunity.description ?? '', /<[a-z/]|&lt;|&amp;/i);
+	assert.ok((opportunity.description ?? '').length <= 1001);
+	// "New York, Seattle, South San Francisco HQ" is a list, so the offices give the places.
+	assert.deepEqual(opportunity.locations?.map(place => [place.city, place.stateRegion, place.countryCode]), [
+		['New York', 'New York', 'US'], ['Seattle', 'Washington', 'US'], ['San Francisco', 'California', 'US'],
+	]);
+
+	// "Mexico City, Mexico" reads on its own.
+	assert.deepEqual(normalize(stripe, greenhouse[1]!, 'new-grad').locations,
+		[{ city: 'Mexico City', stateRegion: null, country: 'Mexico', countryCode: 'MX' }]);
+	assert.deepEqual(normalize(stripe, greenhouse[1]!, 'new-grad').category, { slug: 'new-grad', name: 'New Grad' });
+	// A list of cities with no office address gives no location.
+	assert.deepEqual(normalize(stripe, greenhouse[2]!).locations, []);
+});
+
+test('uses the Greenhouse company name, deadline and remote location when the posting has them', () => {
+	const posting = {
+		...greenhouse[0]!,
+		company_name: 'Stripe, Inc.',
+		location: { name: 'Remote US' },
+		application_deadline: '2027-01-15T20:00:00Z',
+		content: '&lt;p&gt;Apply by December 31, 2026.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Pursuing a Bachelor&amp;#39;s or Master&amp;#39;s degree&lt;/li&gt;&lt;li&gt;R&amp;amp;D experience&lt;/li&gt;&lt;/ul&gt;',
+	};
+	const opportunity = normalize(stripe, posting);
+	assert.deepEqual(opportunity.organization, { name: 'Stripe, Inc.', slug: 'stripe-inc' });
+	assert.equal(opportunity.workMode, 'remote');
+	assert.deepEqual(opportunity.locations, [{ city: null, stateRegion: null, country: 'United States', countryCode: 'US' }]);
+	// The stated deadline wins over the one in the text.
+	assert.equal(opportunity.applicationDeadline?.toISOString(), '2027-01-15T20:00:00.000Z');
+	assert.equal(opportunity.description, "Apply by December 31, 2026.\nPursuing a Bachelor's or Master's degree\nR&D experience");
+	assert.deepEqual(opportunity.educationLevels, ['Bachelor', 'Master']);
+
+	// Without a name from the API, the board list gives the employer.
+	assert.deepEqual(normalize(stripe, { ...posting, company_name: ' ' }).organization, { name: 'Stripe', slug: 'stripe' });
+	assert.equal(normalize(stripe, { ...posting, application_deadline: '2026-11-01T00:00:00Z' }).status, 'expired');
+});
+
+test('normalizes a Lever posting: board employer, hosted URL, epoch date, work mode and requirement lists', () => {
+	const opportunity = normalize(palantir, lever[0]!);
+
+	assert.equal(opportunity.title, 'Software Engineer, Internship');
+	assert.equal(opportunity.externalId, 'lever:palantir:7d69cf8a-06fd-4f05-bd84-27149db29c4d');
+	assert.equal(opportunity.slug, 'ats-boards-lever-palantir-7d69cf8a-06fd-4f05-bd84-27149db29c4d');
+	assert.equal(opportunity.applicationUrl, 'https://jobs.lever.co/palantir/7d69cf8a-06fd-4f05-bd84-27149db29c4d');
+	assert.equal(opportunity.sourceUrl, opportunity.applicationUrl);
+	// Lever names no employer.
+	assert.deepEqual(opportunity.organization, { name: 'Palantir', slug: 'palantir' });
+	assert.equal(opportunity.postedAt?.toISOString(), '2022-06-30T21:19:00.945Z');
+	assert.equal(opportunity.workMode, 'onsite');
+	assert.deepEqual(opportunity.locations, [{ city: 'New York', stateRegion: 'New York', country: 'United States', countryCode: 'US' }]);
+	assert.ok(opportunity.description?.startsWith('A World-Changing Company'));
+	assert.equal(opportunity.compensation, null);
+
+	const newGrad = normalize(palantir, lever[1]!, 'new-grad');
+	assert.equal(newGrad.workMode, 'hybrid');
+	assert.deepEqual(newGrad.locations, [{ city: 'London', stateRegion: null, country: 'United Kingdom', countryCode: 'GB' }]);
+	// The degree stands in a requirement list, apart from the description.
+	assert.deepEqual(normalize(palantir, lever[2]!).educationLevels, ['High School', 'Bachelor']);
+	assert.deepEqual(normalize(palantir, { ...lever[0]!, lists: [{ text: 'What We Require', content: '<li>Pursuing a PhD in Physics</li>' }] }).educationLevels, ['PhD']);
+});
+
+test('maps Lever pay, locations and a deadline in the text', () => {
+	const posting = lever[0]!;
+	const pay = (salaryRange: unknown) => normalize(palantir, { ...posting, salaryRange });
+	const hourly = pay({ min: 47, max: 47, currency: 'USD', interval: 'per-hour-wage' });
+	assert.deepEqual(hourly.compensation, { compensationType: 'pay', isPaid: true, minAmount: '47.00', maxAmount: '47.00', currency: 'USD', period: 'hour' });
+	assert.equal(hourly.compensationText, '$47/hour');
+	assert.equal(pay({ min: 123000, max: 168000, currency: 'USD', interval: 'per-year-salary' }).compensationText, '$123,000–$168,000/year');
+	// An interval with no stored period, and a range that is the wrong way round.
+	assert.equal(pay({ min: 3000, max: 4000, currency: 'USD', interval: 'bi-week-salary' }).compensation, null);
+	assert.equal(pay({ min: 50, max: 40, currency: 'USD', interval: 'per-hour-wage' }).compensation, null);
+
+	const places = (allLocations: string[], country: unknown = 'US') =>
+		normalize(palantir, { ...posting, country, categories: { commitment: 'Internship', location: allLocations[0], allLocations } })
+			.locations?.map(place => [place.city, place.stateRegion, place.countryCode]);
+	assert.deepEqual(places(['Washington, D.C.', 'Los Angeles, California', 'Palo Alto, CA']),
+		[['Washington', 'District of Columbia', 'US'], ['Los Angeles', 'California', 'US'], ['Palo Alto', 'California', 'US']]);
+	// A US state wins over the country of the same name or code.
+	assert.deepEqual(places(['Atlanta, Georgia', 'Gary, IN']), [['Atlanta', 'Georgia', 'US'], ['Gary', 'Indiana', 'US']]);
+	// `country` covers the primary location only: "Tokyo" is in Japan, and the bare "Seoul" after it is dropped.
+	assert.deepEqual(places(['Tokyo', 'Seoul', 'Seoul, South Korea', 'Banbury, UK'], 'JP'), [['Tokyo', null, 'JP'], ['Seoul', null, 'KR'], ['Banbury', null, 'GB']]);
+	// A place written another way keeps the known country only, and the same place is listed once.
+	assert.deepEqual(places(['China - Shanghai', 'China'], 'CN'), [[null, null, 'CN']]);
+	assert.deepEqual(places(['N/A'], null), []);
+	assert.equal(normalize(palantir, { ...posting, workplaceType: 'on-site' }).workMode, 'onsite');
+	assert.equal(normalize(palantir, { ...posting, workplaceType: 'unspecified' }).workMode, null);
+
+	const deadline = (descriptionPlain: string, createdAt: number) =>
+		normalize(palantir, { ...posting, descriptionPlain, createdAt }).applicationDeadline?.toISOString() ?? null;
+	assert.equal(deadline('Please apply by December 31, 2026.', Date.parse('2026-11-01T00:00:00Z')), '2026-12-31T23:59:59.999Z');
+	// A posting from 2022 that is still listed: "January 15" would read as 2023, which has passed, so it is no deadline.
+	assert.equal(deadline('Apply by January 15.', Date.parse('2022-06-30T00:00:00Z')), null);
+	assert.equal(normalize(palantir, { ...posting, descriptionPlain: 'Apply by January 15.' }).status, 'active');
+});
+
+test('normalizes an Ashby posting: structured address, work mode and the title as an education signal', () => {
+	const opportunity = normalize(skydio, ashby[0]!);
+
+	assert.equal(opportunity.title, 'Software Engineer Intern - Summer 2027');
+	assert.equal(opportunity.externalId, 'ashby:skydio:79fdda46-4ff5-42c7-b208-55f2084cdb8c');
+	assert.equal(opportunity.applicationUrl, 'https://jobs.ashbyhq.com/skydio/79fdda46-4ff5-42c7-b208-55f2084cdb8c');
+	assert.deepEqual(opportunity.organization, { name: 'Skydio', slug: 'skydio' });
+	assert.equal(opportunity.postedAt?.toISOString(), '2026-10-13T17:51:26.463Z');
+	assert.equal(opportunity.workMode, 'hybrid');
+	assert.deepEqual(opportunity.locations, [{ city: 'San Mateo', stateRegion: 'California', country: 'United States', countryCode: 'US' }]);
+	assert.ok(opportunity.description?.startsWith('Skydio is the leading US drone company'));
+	assert.equal(opportunity.compensation, null);
+	assert.equal(opportunity.compensationText, null);
+	assert.equal(normalize(skydio, ashby[2]!).workMode, 'onsite');
+
+	assert.deepEqual(normalize(skydio, { ...ashby[0]!, title: 'PhD Autonomy Engineer Intern', descriptionPlain: 'Build drones.' }).educationLevels, ['PhD']);
+});
+
+test('maps Ashby secondary locations, short state names and pay', () => {
+	const posting = ashby[0]!;
+	const address = (addressLocality?: string, addressRegion?: string, addressCountry?: string) => ({ postalAddress: { addressLocality, addressRegion, addressCountry } });
+	const places = normalize(skydio, {
+		...posting,
+		address: address('San Jose', 'CA', 'United States'),
+		secondaryLocations: [
+			{ location: 'Austin', address: address('Austin', 'Texas', 'United States of America') },
+			{ location: 'Zurich, Switzerland', address: address('Zurich', 'Zurich', 'Switzerland') },
+			// The docs show a secondary address with no postalAddress level.
+			{ location: 'Seattle', address: { addressLocality: 'Seattle', addressRegion: 'WA', addressCountry: 'USA' } },
+			// No address: the location name is read.
+			{ location: 'Boston, MA' },
+			{ location: 'San Jose', address: address('San Jose', 'CA', 'United States') },
+		],
+	}).locations?.map(place => [place.city, place.stateRegion, place.countryCode]);
+	assert.deepEqual(places, [
+		['San Jose', 'California', 'US'], ['Austin', 'Texas', 'US'], ['Zurich', null, 'CH'], ['Seattle', 'Washington', 'US'], ['Boston', 'Massachusetts', 'US'],
+	]);
+	assert.deepEqual(normalize(skydio, { ...posting, location: 'US Remote', address: address(undefined, undefined, 'United States') }).locations,
+		[{ city: null, stateRegion: null, country: 'United States', countryCode: 'US' }]);
+
+	const pay = (compensation: unknown) => normalize(skydio, { ...posting, compensation });
+	const salary = { compensationType: 'Salary', interval: '1 HOUR', currencyCode: 'USD', minValue: 35, maxValue: 75 };
+	const hourly = pay({ scrapeableCompensationSalarySummary: '$35 - $75', summaryComponents: [{ compensationType: 'EquityPercentage', interval: 'NONE', minValue: 0.5, maxValue: 1.75 }, salary] });
+	assert.deepEqual(hourly.compensation, { compensationType: 'pay', isPaid: true, minAmount: '35.00', maxAmount: '75.00', currency: 'USD', period: 'hour' });
+	assert.equal(hourly.compensationText, '$35–$75/hour');
+	assert.equal(pay({ summaryComponents: [{ ...salary, interval: '1 YEAR', minValue: 95000, maxValue: 145000 }] }).compensationText, '$95,000–$145,000/year');
+	// No salary part that fits the stored shape: the employer's summary stays as text.
+	const summaryOnly = pay({ scrapeableCompensationSalarySummary: '$8K - $10K', summaryComponents: [{ ...salary, interval: '2 WEEK' }] });
+	assert.equal(summaryOnly.compensation, null);
+	assert.equal(summaryOnly.compensationText, '$8K - $10K');
+	assert.equal(normalize(skydio, { ...posting, workplaceType: null }).workMode, null);
+});
+
+test('rejects postings missing an id or a title, or with a non-http url', () => {
+	assert.throws(() => normalize(stripe, { ...greenhouse[0]!, id: undefined }), /missing its id/);
+	assert.throws(() => normalize(palantir, { ...lever[0]!, text: ' ' }), /lever:palantir:7d69cf8a-06fd-4f05-bd84-27149db29c4d is missing its title/);
+	assert.throws(() => normalize(skydio, { ...ashby[0]!, jobUrl: 'javascript:alert(1)' }), /invalid url/);
+	assert.throws(() => normalize(stripe, { ...greenhouse[0]!, absolute_url: undefined }), /invalid url/);
+});
+
+test('loadOpportunities links an ATS posting to its organization, locations, education levels and pay, and leaves fields alone', async () => {
+	const calls: unknown[] = [];
+	const store: OpportunityStore = {
+		async ensureOrganization(organization) { calls.push(['org', organization]); return { id: 'org-1', name: organization.name }; },
+		async upsert(record, _now, organizationId, key) { calls.push(['upsert', record.externalId, record.workMode, organizationId, key]); return { id: 'opp-1', inserted: true }; },
+		async attachCategory(id, category) { calls.push(['category', id, category.slug]); },
+		async replaceLocations(id, locations) { calls.push(['locations', id, locations.map(place => place.city)]); },
+		async replaceFields() { throw new Error('ats-boards sets no fields'); },
+		async replaceEducationLevels(id, levels) { calls.push(['education', id, levels]); },
+		async setCompensation(id, compensation) { calls.push(['pay', id, compensation.rawText]); },
+		async expireOverdue(sourceName) { calls.push(['expire', sourceName]); return 0; },
+		async listDedupeRows() { return []; },
+		async applyDuplicateLinks() {},
+	};
+	const record = normalize(palantir, { ...lever[2]!, salaryRange: { min: 30, max: 40, currency: 'USD', interval: 'per-hour-wage' } });
+	const key = dedupeKey(record);
+
+	assert.deepEqual(await loadOpportunities('ats-boards', [record], store, NOW), { inserted: 1, updated: 0, failed: 0 });
+	assert.match(key ?? '', /^[0-9a-f]{64}$/);
+	assert.deepEqual(calls, [
+		['org', { name: 'Palantir', slug: 'palantir' }],
+		['upsert', 'lever:palantir:7fa0ceca-c30e-48de-9b27-f98469c374f3', 'onsite', 'org-1', key],
+		['category', 'opp-1', 'internship'],
+		['locations', 'opp-1', ['New York']],
+		['education', 'opp-1', ['High School', 'Bachelor']],
+		['pay', 'opp-1', '$30–$40/hour'],
+		['expire', 'ats-boards'],
+	]);
+});
+
+test('gives an ATS posting the dedupe key of the Freehire row for the same job', () => {
+	const ats = normalize(skydio, ashby[0]!);
+	const freehire = normalizeFreehire({
+		kind: 'internship',
+		job: {
+			public_slug: 'abc123', title: 'Software Engineer Intern – Summer 2027', url: 'https://jobs.ashbyhq.com/skydio/79fdda46-4ff5-42c7-b208-55f2084cdb8c',
+			company: 'Skydio, Inc.', cities: ['San Mateo'], countries: ['us'], location: 'San Mateo, CA USA',
+		},
+	});
+	assert.equal(dedupeKey(ats), dedupeKey(freehire));
+	assert.notEqual(dedupeKey(ats), dedupeKey({ ...freehire, organization: { name: 'Skydio Robotics' } }));
 });

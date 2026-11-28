@@ -1,3 +1,5 @@
+import * as cheerio from 'cheerio';
+import { ATS_BOARDS_SOURCE_NAME, type AtsName, type AtsPosting, type AtsRecord } from '../sources/ats-boards';
 import { FREEHIRE_SOURCE_NAME, type FreehireRecord } from '../sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME, type GrantsGovSearchHit } from '../sources/grants-gov';
 import type { RawOpportunity } from '../sources/types';
@@ -124,7 +126,7 @@ export function normalizeScholarships360(raw: RawOpportunity, now = new Date()):
 	};
 }
 
-const FREEHIRE_CATEGORIES = {
+const JOB_CATEGORIES = {
 	internship: { slug: 'internship', name: 'Internship' },
 	'new-grad': { slug: 'new-grad', name: 'New Grad' },
 } as const;
@@ -188,9 +190,12 @@ export const educationLevelsIn = (text: string): string[] =>
 	DEGREE_PATTERNS.filter(([, ...patterns]) => patterns.some(pattern => pattern.test(text))).map(([level]) => level);
 const FREEHIRE_EDUCATION_LEVELS = new Map([['bachelor', 'Bachelor'], ['master', 'Master'], ['phd', 'PhD']]);
 
-const freehireText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const DESCRIPTION_PREVIEW_LENGTH = 1000;
-const freehireStrings = (value: unknown): string[] =>
+// The API list returns the description of every row, so only a preview is stored, cut at a word.
+const descriptionPreview = (text: string): string =>
+	(text.length > DESCRIPTION_PREVIEW_LENGTH ? `${text.slice(0, DESCRIPTION_PREVIEW_LENGTH).replace(/\s+\S*$/, '')}…` : text);
+const stringsOf = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map(item => item.trim()) : [];
 
 // Stored locations use full state names ("Ohio"), and the API's location filter matches on them.
@@ -216,13 +221,13 @@ function usState(display: string, city: string): string | null {
 
 // Freehire gives canonical cities and ISO countries; the state only appears in the display string ("Austin, TX USA").
 function freehireLocations(job: FreehireRecord['job']): NormalizedLocation[] {
-	const codes = freehireStrings(job.countries).map(code => code.toUpperCase()).filter(code => /^[A-Z]{2}$/.test(code));
+	const codes = stringsOf(job.countries).map(code => code.toUpperCase()).filter(code => /^[A-Z]{2}$/.test(code));
 	const country = (code: string) => countryNames.of(code) ?? code;
-	const cities = freehireStrings(job.cities);
+	const cities = stringsOf(job.cities);
 	// shortcut: a multi-country posting doesn't say which city is in which country, so it keeps countries only; match cities via `metros` if non-US searches are added.
 	if (!cities.length || codes.length !== 1) return codes.map(code => ({ city: null, stateRegion: null, country: country(code), countryCode: code }));
 	const code = codes[0]!;
-	const display = freehireText(job.location);
+	const display = textOf(job.location);
 	return cities.map(city => ({ city, stateRegion: code === 'US' ? usState(display, city) : null, country: country(code), countryCode: code }));
 }
 
@@ -238,7 +243,7 @@ const DEADLINE = new RegExp(
 
 // The first stated deadline that falls on or after the posting date and at most 12 months after it. A date with no year
 // takes the first year that puts it on or after the posting date. Like the other sources, the deadline is the end of that UTC day.
-function freehireDeadline(text: string, postedAt: Date | null): Date | null {
+function deadlineIn(text: string, postedAt: Date | null): Date | null {
 	if (!postedAt) return null;
 	const latest = new Date(postedAt);
 	latest.setUTCFullYear(latest.getUTCFullYear() + 1);
@@ -255,20 +260,18 @@ function freehireDeadline(text: string, postedAt: Date | null): Date | null {
 	return null;
 }
 
-const FREEHIRE_PERIODS = new Set(['hour', 'day', 'month', 'year']);
+const PAY_PERIODS = new Set(['hour', 'day', 'month', 'year']);
 // numeric(12, 2) holds up to 10 digits before the point.
 const validAmount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 1e10;
 
-// Returns structured pay plus display text, or nulls when the enrichment is missing or malformed (the job still loads).
-function freehireCompensation(enrichment: unknown): { compensation: NormalizedCompensation | null; text: string | null } {
+// Returns structured pay plus display text, or nulls when a value is missing or malformed (the job still loads).
+function payOf(min?: unknown, max?: unknown, rawCurrency?: unknown, period?: unknown): { compensation: NormalizedCompensation | null; text: string | null } {
 	const none = { compensation: null, text: null };
-	if (!enrichment || typeof enrichment !== 'object') return none;
-	const { salary_min: min, salary_max: max, salary_currency: rawCurrency, salary_period: period } = enrichment as Record<string, unknown>;
-	const currency = freehireText(rawCurrency).toUpperCase();
+	const currency = textOf(rawCurrency).toUpperCase();
 	const hasMin = validAmount(min);
 	const hasMax = validAmount(max);
 	if ((!hasMin && !hasMax) || (hasMin && hasMax && min > max)) return none;
-	if (!/^[A-Z]{3}$/.test(currency) || typeof period !== 'string' || !FREEHIRE_PERIODS.has(period)) return none;
+	if (!/^[A-Z]{3}$/.test(currency) || typeof period !== 'string' || !PAY_PERIODS.has(period)) return none;
 
 	const money = new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 2, minimumFractionDigits: 0 });
 	const range = hasMin && hasMax ? (min === max ? money.format(min) : `${money.format(min)}–${money.format(max)}`)
@@ -286,18 +289,25 @@ function freehireCompensation(enrichment: unknown): { compensation: NormalizedCo
 	};
 }
 
-function freehireOrganization(job: FreehireRecord['job']): NormalizedOrganization | null {
-	const name = freehireText(job.company).slice(0, 255);
+function freehireCompensation(enrichment: unknown): ReturnType<typeof payOf> {
+	if (!enrichment || typeof enrichment !== 'object') return payOf();
+	const { salary_min: min, salary_max: max, salary_currency: currency, salary_period: period } = enrichment as Record<string, unknown>;
+	return payOf(min, max, currency, period);
+}
+
+// The slug is the source's own when it is well formed, and otherwise made from the name.
+function organizationOf(rawName: unknown, rawSlug?: unknown): NormalizedOrganization | null {
+	const name = textOf(rawName).slice(0, 255);
 	if (!name) return null;
-	const given = freehireText(job.company_slug).toLowerCase();
+	const given = textOf(rawSlug).toLowerCase();
 	const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(given) ? given : name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 	return slug ? { name, slug: slug.slice(0, 255) } : null;
 }
 
 export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOpportunity {
-	const publicSlug = freehireText(job.public_slug);
-	const title = freehireText(job.title);
-	const url = freehireText(job.url);
+	const publicSlug = textOf(job.public_slug);
+	const title = textOf(job.title);
+	const url = textOf(job.url);
 	if (!publicSlug) throw new Error('Freehire job is missing its public_slug.');
 	if (!title) throw new Error(`Freehire job ${publicSlug} is missing its title.`);
 	// The URL is rendered as a link for users, so only http(s) gets through.
@@ -305,40 +315,222 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 
 	const posted = typeof job.posted_at === 'string' ? new Date(job.posted_at) : null;
 	const postedAt = posted && !Number.isNaN(posted.getTime()) ? posted : null;
-	// The agent search returns the whole posting as plain text. The API list returns the description of every row, so only
-	// a preview is stored, cut at a word; the education levels are matched on the full text.
-	const text = freehireText(job.description);
-	const description = text.length > DESCRIPTION_PREVIEW_LENGTH ? `${text.slice(0, DESCRIPTION_PREVIEW_LENGTH).replace(/\s+\S*$/, '')}…` : text;
+	// The agent search returns the whole posting as plain text. Only a preview is stored; the education levels are matched on the full text.
+	const text = textOf(job.description);
+	const description = descriptionPreview(text);
 	const pay = freehireCompensation(job.enrichment);
 	const enrichment = (job.enrichment ?? {}) as { category?: unknown; education_level?: unknown; requirements?: unknown; summary?: unknown };
-	const field = FREEHIRE_FIELDS.get(freehireText(enrichment.category));
+	const field = FREEHIRE_FIELDS.get(textOf(enrichment.category));
 	const requirements = Array.isArray(enrichment.requirements)
-		? enrichment.requirements.map(item => freehireText((item as { text?: unknown } | null)?.text)) : [];
+		? enrichment.requirements.map(item => textOf((item as { text?: unknown } | null)?.text)) : [];
 	const named = educationLevelsIn([text, ...requirements].join('\n'));
 	// Freehire's education_level is the highest degree a posting accepts; it joins the levels the text names.
-	const accepted = FREEHIRE_EDUCATION_LEVELS.get(freehireText(enrichment.education_level));
+	const accepted = FREEHIRE_EDUCATION_LEVELS.get(textOf(enrichment.education_level));
 	const workMode = job.work_mode === 'remote' || job.work_mode === 'hybrid' || job.work_mode === 'onsite' ? job.work_mode : null;
 
 	return {
 		title,
 		slug: `${FREEHIRE_SOURCE_NAME}-${publicSlug.toLowerCase()}`,
-		summary: freehireText(enrichment.summary) || null,
+		summary: textOf(enrichment.summary) || null,
 		description: description || null,
 		applicationUrl: url,
 		sourceUrl: `https://freehire.me/jobs/${encodeURIComponent(publicSlug)}`,
-		applicationDeadline: freehireDeadline(text, postedAt),
+		applicationDeadline: deadlineIn(text, postedAt),
 		externalId: publicSlug,
 		sourceType: 'api',
 		sourceName: FREEHIRE_SOURCE_NAME,
 		postedAt,
 		status: job.closed_at ? 'closed' : 'active',
-		category: FREEHIRE_CATEGORIES[kind],
+		category: JOB_CATEGORIES[kind],
 		compensationText: pay.text,
-		organization: freehireOrganization(job),
+		organization: organizationOf(job.company, job.company_slug),
 		workMode,
 		locations: freehireLocations(job),
 		fields: field ? [field] : [],
 		educationLevels: accepted && !named.includes(accepted) ? [...named, accepted] : named,
 		compensation: pay.compensation,
+	};
+}
+
+const recordOf = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' ? value as Record<string, unknown> : {});
+const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const dateOf = (value: unknown): Date | null => {
+	const date = typeof value === 'string' || typeof value === 'number' ? new Date(value) : null;
+	return date && !Number.isNaN(date.getTime()) ? date : null;
+};
+
+// A block end becomes a line break, so "…</p><p>…" does not join two sentences.
+const htmlToText = (html: string): string =>
+	cheerio.load(html.replace(/<(?:br|\/(?:p|div|li|ul|ol|h[1-6]|tr))\b[^>]*>/gi, '$&\n')).text()
+		.replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n').trim();
+
+const usStateOf = (value: string): string | null => {
+	const key = value.replace(/\./g, '');
+	return (Object.hasOwn(US_STATES, key) ? US_STATES[key] : US_STATE_NAMES.get(key.toLowerCase())) ?? null;
+};
+// Country names as Intl spells them, plus the short forms that postings use. Intl.Locale drops retired codes ("SU" for Russia).
+const COUNTRY_CODES = new Map([['us', 'US'], ['usa', 'US'], ['united states of america', 'US'], ['uk', 'GB'], ['hong kong', 'HK']]);
+for (const first of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+	for (const second of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+		const code = first + second;
+		const name = countryNames.of(code);
+		if (name && name !== code && new Intl.Locale(`und-${code}`).region === code) COUNTRY_CODES.set(name.toLowerCase(), code);
+	}
+}
+const countryCodeOf = (value: string): string | null => COUNTRY_CODES.get(value.replace(/\./g, '').toLowerCase()) ?? null;
+
+// Like Freehire's rows, a location keeps the state only for the United States.
+const placeOf = (city: string, state: string | null, code: string): NormalizedLocation =>
+	({ city: city || null, stateRegion: code === 'US' ? state : null, country: countryNames.of(code) ?? code, countryCode: code });
+
+// One place from "Austin, TX", "Austin, Texas, United States", "Paris, France", "Remote US" or "United States".
+// `knownCode` is the country the ATS gives for this place; without one, a US state wins over a country of the same
+// name or code ("Atlanta, Georgia", "Gary, IN").
+// shortcut: two cities in one string ("Boston, New York") read as a city and its state, and a city with no state or country
+// ("Toronto") gives nothing; use a place-name list if postings need it.
+function placeIn(text: string, knownCode = ''): NormalizedLocation | null {
+	const parts = text.replace(/\bremote\b/gi, '').split(/,| - /).map(part => part.replace(/^[\s(–-]+|[\s)–-]+$/g, '')).filter(Boolean);
+	let state = (knownCode || 'US') === 'US' ? usStateOf(parts.at(-1) ?? '') : null;
+	const named = state ? null : countryCodeOf(parts.at(-1) ?? '');
+	if (state || named) parts.pop();
+	if (named === 'US' && (state = usStateOf(parts.at(-1) ?? ''))) parts.pop();
+	const code = named ?? (state ? 'US' : knownCode);
+	// What is left is the city, or the city and its region under a country other than the United States.
+	// More than that is a list of places ("San Francisco, Seattle, New York"), which keeps the known country only.
+	if (code && parts.length <= (named && named !== 'US' ? 2 : 1)) return placeOf(parts[0] ?? '', state, code);
+	return knownCode ? placeOf('', null, knownCode) : null;
+}
+
+const uniquePlaces = (places: (NormalizedLocation | null)[]): NormalizedLocation[] =>
+	[...new Map(places.filter(place => place !== null).map(place => [JSON.stringify(place), place])).values()];
+
+const WORK_MODES = new Set(['remote', 'hybrid', 'onsite']);
+// Lever writes "on-site" or "onsite", and Ashby "OnSite".
+const workModeOf = (value: unknown): NormalizedOpportunity['workMode'] => {
+	const mode = textOf(value).toLowerCase().replace('-', '');
+	return WORK_MODES.has(mode) ? mode as NormalizedOpportunity['workMode'] : null;
+};
+// Lever's interval is "per-year-salary" or "per-hour-wage", and Ashby's is "1 YEAR" or "1 HOUR". Any other interval gives no pay.
+const payPeriodOf = (interval: unknown): string | undefined => /^(?:per-|1 )(hour|day|month|year)\b/i.exec(textOf(interval))?.[1]!.toLowerCase();
+
+// What the three APIs call the same things. `text` is the whole posting as plain text.
+type AtsParts = {
+	url: unknown;
+	text: string;
+	postedAt: Date | null;
+	deadline: Date | null;
+	employer: unknown;
+	locations: (NormalizedLocation | null)[];
+	workMode: NormalizedOpportunity['workMode'];
+	pay: ReturnType<typeof payOf>;
+};
+
+const ATS_PARTS: Record<AtsName, (posting: AtsPosting) => AtsParts> = {
+	greenhouse(posting) {
+		const place = textOf(recordOf(posting.location).name);
+		// The posting's own location comes first. The offices are the fallback, because they can list more places than the posting does.
+		const named = place.split(';').map(part => placeIn(part));
+		return {
+			url: posting.absolute_url,
+			// Greenhouse escapes its HTML ("&lt;p&gt;"), so the first pass gives the HTML back.
+			text: htmlToText(cheerio.load(textOf(posting.content)).text()),
+			postedAt: dateOf(posting.first_published),
+			deadline: dateOf(posting.application_deadline),
+			// The name the employer gave the board, which can be a label such as "Akuna Capital On-Campus Interviews".
+			employer: posting.company_name,
+			locations: named.some(Boolean) ? named : listOf(posting.offices).map(office => placeIn(textOf(recordOf(office).location))),
+			// Greenhouse has no work mode key, and the list response has no pay.
+			workMode: /\bremote\b/i.test(place) ? 'remote' : null,
+			pay: payOf(),
+		};
+	},
+	lever(posting) {
+		const categories = recordOf(posting.categories);
+		const primary = textOf(categories.location);
+		const places = stringsOf(categories.allLocations);
+		const salary = recordOf(posting.salaryRange);
+		return {
+			url: posting.hostedUrl,
+			// The requirement lists are apart from the description, and they are where a posting names its degree.
+			text: [
+				textOf(posting.descriptionPlain),
+				...listOf(posting.lists).map(item => `${textOf(recordOf(item).text)}\n${htmlToText(textOf(recordOf(item).content))}`),
+				textOf(posting.additionalPlain),
+			].filter(Boolean).join('\n\n'),
+			postedAt: dateOf(posting.createdAt),
+			deadline: null,
+			employer: undefined,
+			// `country` is the country of the primary location only.
+			locations: (places.length ? places : [primary]).map(place => placeIn(place, place === primary ? textOf(posting.country).toUpperCase() : '')),
+			workMode: workModeOf(posting.workplaceType),
+			pay: payOf(salary.min, salary.max, salary.currency, payPeriodOf(salary.interval)),
+		};
+	},
+	ashby(posting) {
+		const place = (address: unknown, name: unknown) => {
+			const { addressLocality, addressRegion, addressCountry } = recordOf(recordOf(address).postalAddress ?? address);
+			const state = usStateOf(textOf(addressRegion));
+			const code = countryCodeOf(textOf(addressCountry)) ?? (state ? 'US' : null);
+			return code ? placeOf(textOf(addressLocality), state, code) : placeIn(textOf(name));
+		};
+		const compensation = recordOf(posting.compensation);
+		const salary = recordOf(listOf(compensation.summaryComponents).find(part => recordOf(part).compensationType === 'Salary'));
+		const pay = payOf(salary.minValue, salary.maxValue, salary.currencyCode, payPeriodOf(salary.interval));
+		return {
+			url: posting.jobUrl,
+			text: textOf(posting.descriptionPlain),
+			postedAt: dateOf(posting.publishedAt),
+			deadline: null,
+			employer: undefined,
+			locations: [
+				place(posting.address, posting.location),
+				...listOf(posting.secondaryLocations).map(second => place(recordOf(second).address, recordOf(second).location)),
+			],
+			workMode: workModeOf(posting.workplaceType),
+			// Without a salary part that can be stored as numbers, the employer's own summary is kept as text.
+			pay: pay.text ? pay : { compensation: null, text: textOf(compensation.scrapeableCompensationSalarySummary) || null },
+		};
+	},
+};
+
+export function normalizeAtsPosting({ board, kind, posting }: AtsRecord, now = new Date()): NormalizedOpportunity {
+	const id = typeof posting.id === 'number' ? String(posting.id) : textOf(posting.id);
+	const externalId = `${board.ats}:${board.token}:${id}`;
+	const title = textOf(board.ats === 'lever' ? posting.text : posting.title);
+	if (!id) throw new Error(`A ${board.ats} posting on the board ${board.token} is missing its id.`);
+	if (!title) throw new Error(`The posting ${externalId} is missing its title.`);
+
+	const parts = ATS_PARTS[board.ats](posting);
+	const url = textOf(parts.url);
+	// The URL is rendered as a link for users, so only http(s) gets through.
+	if (!/^https?:$/.test(URL.parse(url)?.protocol ?? '')) throw new Error(`The posting ${externalId} has an invalid url.`);
+	// A deadline that the ATS states wins over one read from the text. The board still lists the posting, so a date in the
+	// text that has passed is not its deadline: an old posting that is reused each year says "apply by January 15" with no year.
+	const stated = deadlineIn(parts.text, parts.postedAt);
+	const applicationDeadline = parts.deadline ?? (stated && stated >= now ? stated : null);
+
+	return {
+		title,
+		slug: `${ATS_BOARDS_SOURCE_NAME}-${externalId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+		summary: null,
+		description: descriptionPreview(parts.text) || null,
+		// The posting page on the employer's own board is both the page to apply from and the source.
+		applicationUrl: url,
+		sourceUrl: url,
+		applicationDeadline,
+		externalId,
+		sourceType: 'api',
+		sourceName: ATS_BOARDS_SOURCE_NAME,
+		postedAt: parts.postedAt,
+		status: statusFor(applicationDeadline, now),
+		category: JOB_CATEGORIES[kind],
+		compensationText: parts.pay.text,
+		// Lever and Ashby give no employer name, so theirs comes from the board list.
+		organization: organizationOf(textOf(parts.employer) || board.employer),
+		workMode: parts.workMode,
+		locations: uniquePlaces(parts.locations),
+		// `fields` stays unset: a department or team name is the employer's own label, with no clear map to the seeded fields.
+		educationLevels: educationLevelsIn(`${title}\n${parts.text}`),
+		compensation: parts.pay.compensation,
 	};
 }
