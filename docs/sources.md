@@ -100,3 +100,76 @@ A deadline changes what users see. The loader marks an active Freehire row `expi
 - The terms (<https://freehire.me/terms>, last updated 2026-10-28) forbid "scraping beyond our documented API". The terms do not cover requests to the employers' own boards; those postings "still belong to the employers who published them".
 - The terms also say: "Without a plan, the API is for personal and non-commercial use … Showing our postings in a product or service you offer to others, paid or not, needs a plan." Opportunity Radar shows Freehire postings to other users and has no plan. This applies to the source as a whole, not only to deadlines.
 - The schema says keyless reads leave `url` empty whenever `apply_url` is set; only the paid plans' `/data/jobs` endpoints serve it. `apply_url` is a Freehire redirect under `/api/v1/go/`, the path that `robots.txt` disallows. In the fetch above, 304 of the 400 hits had an empty `url`. The current normalizer skips those rows as "invalid url", so only 96 of the 400 would load.
+
+## ATS boards
+
+- **Source name:** `ats-boards`
+
+- **Run:** `npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]`. With no option the run reads every board in the list. `--ats` and `--board` narrow the list for a test run. `--max-results` caps the student roles the whole run keeps, and the run requests no further board once it reaches the cap.
+
+- **URL:** the public job-board API of three applicant tracking systems (ATS). One request returns every published posting of one employer board, with the full description.
+
+| ATS | Request | Docs |
+| -------------- | -------------- | -------------- |
+| Greenhouse | `GET https://boards-api.greenhouse.io/v1/boards/<token>/jobs?content=true` | <https://developers.greenhouse.io/job-board.html> |
+| Lever | `GET https://api.lever.co/v0/postings/<token>?mode=json` | <https://github.com/lever/postings-api> |
+| Ashby | `GET https://api.ashbyhq.com/posting-api/job-board/<token>?includeCompensation=true` | <https://developers.ashbyhq.com/docs/public-job-posting-api> |
+
+- **Access Method:** `politeFetch` with no API key and the shared `User-Agent`. The source reads the boards in `src/sources/ats-boards.json` in turn (`extractAtsBoards` in `src/sources/ats-boards.ts`) and keeps the student roles. Ashby marks a posting that is reachable only by direct link with `isListed: false`, and the source skips it.
+
+- **Board list:** `src/sources/ats-boards.json` holds 786 boards: 324 on Greenhouse, 110 on Lever and 352 on Ashby. Each entry has an employer name, the ATS and the board token, which is the first path segment of the board's URL (`jobs.lever.co/<token>`). The first list comes from the SimplifyJobs lists `Summer2027-Internships` and `New-Grad-Positions` as read on 2026-11-28. Every active, visible row whose employer URL is on `job-boards.greenhouse.io`, `boards.greenhouse.io`, `jobs.lever.co` or `jobs.ashbyhq.com` gave one board, and we did not cut the list. We took only the token and the employer name of each board. No Simplify title, description or row is in this repository, because those lists have no licence. Four kinds of row gave no board: 79 on the Greenhouse hosts for the EU and ANZ, 16 on `jobs.eu.lever.co`, 35 Greenhouse embed links that name a posting and no board, and 337 that show a Greenhouse posting on the employer's own site, where the URL names no token. Nobody updates the list automatically, so a board that closes fails on every run until someone removes it.
+
+- **Rate Limit:** one request per board per run, at most one request per second to one host, a 60-second timeout, and one retry at most (on HTTP 429, a 5xx status or a network error). A board that still fails is logged and counted in `failed`, and the run goes on. A full run sends 786 requests and takes at least 13 minutes. A response held between 0.08 MB and 46 MB in the check below. Greenhouse says "Requests may be rate limited for security and traffic reasons" and gives no number. Lever's docs give a limit only for application POSTs. Ashby's docs give none.
+
+- **Terms:** Lever's docs say "all job postings in the published state are publicly viewable. These jobs may be scraped by third parties." The Greenhouse and Ashby docs state no rule on display by third parties. Ashby's say "If you host your own careers page, you can use this data to populate it." Not checked: the general terms of Greenhouse and Ashby.
+
+- **Category:** Internship or New Grad. The source keeps a posting only when it carries a student signal, and files a posting with both signals as an internship, as Freehire does.
+  - Internship: the title has the word `intern`, `interns`, `internship`, `internships`, `co-op` or `coop`, or Lever's `categories.commitment` has one of them ("Internship", "Intern", "Internship/Co-op"), or Ashby's `employmentType` is `Intern`.
+  - New Grad: the title has `new grad`, `university grad`, `college grad` or `recent grad` (also with `graduate`, a plural or a hyphen), or `early career` or `early careers`.
+  - The match is on whole words in any case, so "Internal Tools Engineer", "International Sales" and "Backend Engineer, Internationalisation" do not match. A title that names students as the audience does match: the check below kept "Program Manager, Intern Experience" and "Head of Early Career Recruiting".
+
+- **Field Mapping** (`normalizeAtsPosting` in `src/pipeline/normalize.ts`):
+
+| Field | Greenhouse | Lever | Ashby |
+| -------------- | -------------- | -------------- | -------------- |
+| title | `title` | `text` | `title` |
+| description | `content`, HTML with its tags escaped, turned into plain text | `descriptionPlain`, then each of `lists` (name and items), then `additionalPlain` | `descriptionPlain` |
+| applicationUrl and sourceUrl | `absolute_url` | `hostedUrl` | `jobUrl` |
+| postedAt | `first_published` | `createdAt` (milliseconds) | `publishedAt` |
+| deadline | `application_deadline` when set, otherwise the text | the text | the text |
+| organization | `company_name`, or the board list's employer when it is empty | the board list's employer | the board list's employer |
+| location | `location.name`, with the parts between `;` read one by one. When no part reads as a place, each `offices[].location` | each of `categories.allLocations`; `country` gives the country of the primary one | `address.postalAddress` and each `secondaryLocations[].address` |
+| workMode | `remote` when `location.name` has the word, otherwise `null` | `workplaceType` | `workplaceType` |
+| compensation | none in the list response | `salaryRange` | the `Salary` part of `compensation.summaryComponents`, or `scrapeableCompensationSalarySummary` as text only |
+
+  - `summary` is `null`, and `status` is `active` unless the deadline has passed.
+  - `description` holds the same 1,000-character preview as a Freehire row. The education levels are read from the title and the full text with the same rule (`educationLevelsIn`).
+  - `deadline` from the text uses the Freehire rule (`deadlineIn`). The source drops a date that has already passed. The board still lists the posting, and an old posting that is reused each year says "apply by January 15" with no year.
+  - `applicationUrl` is the posting page on the employer's own board. The source skips a posting whose URL is not http(s), or that has no id or title.
+  - `postedAt` can be years old. Lever gives the day the posting was created, and employers reuse a posting from one year to the next: 53 of the 162 Lever rows in the check below were more than a year old.
+  - `organization` for Lever and Ashby is the employer name in the board list, because those APIs name no employer. The name was Simplify's `company_name` for that board and can be off: the Lever board `matchgroup` is listed as "Tinder". Greenhouse's `company_name` is the label the employer gave the board, for example "Akuna Capital On-Campus Interviews".
+  - `location` keeps the state only for the United States, as Freehire rows do. A place is read from "Austin, TX", "Austin, Texas, United States", "Paris, France", "Remote US" or "United States". A two-letter code or a name that is both a US state and a country reads as the state ("Atlanta, Georgia", "Gary, IN"), unless Lever's `country` says otherwise. A city with no state or country ("Toronto") and a list of cities in one string ("San Francisco, Seattle, New York") give no location, apart from the country that Lever names. "Boston, New York" would read as a city in New York state.
+  - `compensation` needs an amount, a three-letter currency and a period of an hour, a day, a month or a year (Lever `per-hour-wage`, Ashby `1 HOUR`). The source stores the numbers as the employer entered them, and one Ashby posting in the check gave an hourly rate with a yearly period (`$35–$75/year`). Greenhouse gives `pay_input_ranges` only on the request for one posting, which this source does not send.
+  - `fields` stays unset. The department and team are the employer's own labels ("5112 General University", "Delta", "R&D"), with no clear map to the seeded fields.
+
+- **Dedup Strategy:** `<ats>:<board token>:<posting id>` as `external_id`, for example `greenhouse:stripe:8194291` or `lever:palantir:7d69cf8a-06fd-4f05-bd84-27149db29c4d`. A posting on two boards of one employer has two ids and stays two rows. The loader then runs the cross-board dedupe (see "Duplicate listings" in `docs/data-model.md`). An ATS row and a Freehire row of one job get the same key when the organization name, the title and the locations normalize to the same text, and a test pins that. The link then depends on the two application URLs. The rule never links two rows on one board (the host and first path segment of the URL), because one board listing a job twice means two jobs. Freehire's `url` is the same employer posting URL, so the two rows of one Lever or Ashby job sit on one board, stay visible, and show under `ambiguous` in the `dedupe` report. The rule links them only when the URLs differ in host or first segment, as with a Greenhouse posting that Freehire has under `job-boards.greenhouse.io/<token>` and this source under the employer's own site. Linking rows with an equal posting URL would need a change to `planDuplicateLinks`.
+
+- **Refresh:** no schedule yet. Nothing closes a posting that leaves its board: the loader marks a row `expired` only after a deadline, and almost no ATS row has one.
+
+### Coverage (checked 2026-11-28)
+
+The fetcher and the normalizer ran over 15 board responses: the three saved samples (Stripe on Greenhouse, Palantir on Lever, Skydio on Ashby) and one live response from each of 12 boards in the list, four for each ATS, fetched once on 2026-11-28 with at least 1.5 seconds between requests. All 12 returned HTTP 200 in the documented shape. The check wrote nothing to a database, and no live response is in the repository.
+
+| | Greenhouse (5 boards) | Lever (5 boards) | Ashby (5 boards) | All |
+| -------------- | -------------- | -------------- | -------------- | -------------- |
+| postings read | 3,691 | 1,537 | 1,170 | 6,398 |
+| student roles kept | 143 | 162 | 95 | 400 |
+| internship / new grad | 94 / 49 | 126 / 36 | 71 / 24 | 291 / 109 |
+| deadline | 0 | 0 | 0 | 0 |
+| pay | 0 | 10 (6.2%) | 26 (27.4%) | 36 (9%) |
+| work mode | 0 | 162 (100%) | 78 (82.1%) | 240 (60%) |
+| at least one location | 137 (95.8%) | 162 (100%) | 95 (100%) | 394 (98.5%) |
+| a location in the United States | 113 (79%) | 134 (82.7%) | 91 (95.8%) | 338 (84.5%) |
+| education levels | 129 (90.2%) | 89 (54.9%) | 74 (77.9%) | 292 (73%) |
+
+Every kept row had a title, a description, a posting URL, a posting date and an organization, and none failed to normalize. No posting set Greenhouse's `application_deadline`, and no text gave a deadline. The source has no country filter, so 62 of the 400 rows have no location in the United States.

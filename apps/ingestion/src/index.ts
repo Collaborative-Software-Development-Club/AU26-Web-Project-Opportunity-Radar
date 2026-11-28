@@ -1,8 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { grantsGovKeywords, requireDatabaseUrl } from './config/env';
 import { extractGrantsGov } from './pipeline/extract';
-import { normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, type NormalizedOpportunity } from './pipeline/normalize';
+import {
+	normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, type NormalizedOpportunity,
+} from './pipeline/normalize';
 import { dedupeStoredRows, loadOpportunities, unlinkDuplicate } from './pipeline/persist';
+import { ATS_BOARDS, ATS_BOARDS_SOURCE_NAME, extractAtsBoards } from './sources/ats-boards';
 import { extractFreehire, FREEHIRE_SOURCE_NAME } from './sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME } from './sources/grants-gov';
 import { Scholarships360Scraper } from './sources/static-scrapers';
@@ -10,6 +13,7 @@ import { Scholarships360Scraper } from './sources/static-scrapers';
 const USAGE = 'Usage: npm run ingest -w @radar/ingestion -- grants-gov [--keywords=health,education | --no-keyword] [--rows=100] [--max-results=10]\n'
 	+ '       npm run ingest -w @radar/ingestion -- scholarships360\n'
 	+ '       npm run ingest -w @radar/ingestion -- freehire [--posted-within-days=7] [--max-results=N per query]\n'
+	+ '       npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]\n'
 	+ '       npm run ingest -w @radar/ingestion -- dedupe [--apply | --unlink=<opportunity id>]';
 
 type GrantsGovOptions = { keywords?: string; rows: number; maxResults?: number; noKeyword: boolean };
@@ -19,6 +23,7 @@ const JOBS: Record<string, (args: string[]) => Promise<void>> = {
 	[GRANTS_GOV_SOURCE_NAME]: runGrantsGov,
 	scholarships360: runScholarships360,
 	[FREEHIRE_SOURCE_NAME]: runFreehire,
+	[ATS_BOARDS_SOURCE_NAME]: runAtsBoards,
 	dedupe: runDedupe,
 };
 
@@ -144,6 +149,32 @@ async function runFreehire(args: string[]): Promise<void> {
 	});
 	await normalizeAndLoad(FREEHIRE_SOURCE_NAME, extraction.records, record => normalizeFreehire(record),
 		record => (typeof record.job.public_slug === 'string' ? record.job.public_slug : 'unknown'), extraction.skipped);
+}
+
+// Reads every board in the list, or only those of one ATS or with one token. `failed` counts unreadable boards too.
+async function runAtsBoards(args: string[]): Promise<void> {
+	let ats: string | undefined;
+	let token: string | undefined;
+	let maxResults: number | undefined;
+	for (const arg of args) {
+		if (arg.startsWith('--ats=')) ats = arg.slice('--ats='.length);
+		else if (arg.startsWith('--board=')) token = arg.slice('--board='.length);
+		else if (arg.startsWith('--max-results=')) maxResults = Number(arg.slice('--max-results='.length));
+		else throw new Error(USAGE);
+	}
+	if (maxResults !== undefined && (!Number.isSafeInteger(maxResults) || maxResults < 1)) {
+		throw new Error('--max-results must be a positive safe integer.');
+	}
+	const boards = ATS_BOARDS.filter(board => (ats === undefined || board.ats === ats) && (token === undefined || board.token === token));
+	if (!boards.length) throw new Error('No board in the list matches --ats and --board.');
+
+	const extraction = await extractAtsBoards({
+		boards,
+		maxResults,
+		onBoardFailed: (board, error) => console.error(`Skipped the ${board.ats} board ${board.token}: ${error instanceof Error ? error.message : 'request failed'}`),
+	});
+	await normalizeAndLoad(ATS_BOARDS_SOURCE_NAME, extraction.records, record => normalizeAtsPosting(record),
+		record => `${record.board.ats}:${record.board.token}:${String(record.posting.id)}`, extraction.failedBoards);
 }
 
 // Prints what the cleanup changes, and writes it only with --apply. --unlink makes one row visible and exempt from later runs.
