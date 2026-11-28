@@ -129,13 +129,23 @@ const FREEHIRE_CATEGORIES = {
 	'new-grad': { slug: 'new-grad', name: 'New Grad' },
 } as const;
 
-// Freehire job categories (enrichment.category) per seeded field; the rest (other, design, education, legal, …) get no field.
+// Freehire job categories (enrichment.category) per seeded field; only `other` gets no field.
 const FREEHIRE_FIELD_CATEGORIES: Record<string, string> = {
 	'Computer Science': 'software_engineering backend frontend fullstack mobile devops sre network_engineering system_administration it_support qa security blockchain architecture developer_relations ai_engineering',
 	'Data Science': 'data_engineering data_science data_analytics ml_ai',
 	Engineering: 'hardware embedded telecommunications_engineering engineering_design industrial_engineering manufacturing occupational_safety',
 	Business: 'product project_management marketing sales business_analysis solutions_engineering customer_success recruiting hr finance operations management administration logistics',
-	'Public Health': 'healthcare',
+	Healthcare: 'healthcare',
+	// No field fits creative, technical_writing or personal_services well; each sits with its nearest group.
+	Design: 'design creative technical_writing',
+	Education: 'education',
+	Science: 'science',
+	Legal: 'legal',
+	'Skilled Trades': 'skilled_trades',
+	'Hospitality and Retail': 'hospitality retail personal_services',
+	'Customer Support': 'support',
+	'Social Services': 'social_services',
+	'Public Safety': 'public_safety',
 };
 const FREEHIRE_FIELDS = new Map(Object.entries(FREEHIRE_FIELD_CATEGORIES).flatMap(([name, categories]) =>
 	categories.split(' ').map(category => [category, { slug: name.toLowerCase().replaceAll(' ', '-'), name }] as const)));

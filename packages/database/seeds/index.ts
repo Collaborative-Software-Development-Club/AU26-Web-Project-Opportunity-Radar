@@ -10,7 +10,10 @@ if (!referenceOnly && process.env.NODE_ENV === 'production') {
 }
 
 const categories = ['Internship', 'Scholarship', 'Research', 'Hackathon', 'Fellowship', 'Volunteer'];
-const fields = ['Computer Science', 'Engineering', 'Business', 'Data Science', 'Public Health'];
+const fields = [
+  'Computer Science', 'Engineering', 'Business', 'Data Science', 'Public Health', 'Healthcare', 'Design', 'Education', 'Science',
+  'Legal', 'Skilled Trades', 'Hospitality and Retail', 'Customer Support', 'Social Services', 'Public Safety',
+];
 const levels = ['High School', 'Associate', 'Bachelor', 'Master', 'PhD'];
 const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
 const statements: SQL[] = [];
@@ -84,7 +87,7 @@ try {
   const queries = statements.map(statement => db.execute(statement));
   await db.batch([queries[0], ...queries.slice(1)]);
   console.log(referenceOnly
-    ? 'Reference seed complete: 6 categories, 5 fields, 5 education levels ensured.'
+    ? 'Reference seed complete: 6 categories, 15 fields, 5 education levels ensured.'
     : 'Seed complete: reference data, 3 demo organizations, 1 location, 6 demo opportunities and their relationships ensured.');
   console.log('Existing rows preserved. No users or bookmarks inserted.');
 } catch {
