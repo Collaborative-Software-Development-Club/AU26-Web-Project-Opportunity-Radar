@@ -17,6 +17,7 @@ export type OpportunityStore = {
 	attachCategory(opportunityId: string, category: NormalizedOpportunity['category']): Promise<void>;
 	replaceLocations(opportunityId: string, locations: NormalizedLocation[]): Promise<void>;
 	replaceFields(opportunityId: string, fields: NormalizedField[]): Promise<void>;
+	replaceEducationLevels(opportunityId: string, levelNames: string[]): Promise<void>;
 	setCompensation(opportunityId: string, compensation: CompensationWrite, now: Date): Promise<void>;
 	expireOverdue(sourceName: string, now: Date): Promise<number>;
 	// Every row that has a dedupe key or a link.
@@ -36,8 +37,8 @@ export type DedupeStore = Pick<OpportunityStore, 'applyDuplicateLinks'> & {
 
 async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 	const {
-		db, categories, fields, locations, opportunityCategories, opportunityCompensation, opportunityFields, opportunityLocations, opportunities,
-		organizations,
+		db, categories, educationLevels, fields, locations, opportunityCategories, opportunityCompensation, opportunityEducationLevels,
+		opportunityFields, opportunityLocations, opportunities, organizations,
 	} = await import('@radar/database');
 	// shortcut: one statement per row in a single transaction, fine for a few thousand rows; split it if Neon rejects the request size.
 	const batch = async (statements: BatchItem<'pg'>[]) => {
@@ -58,7 +59,7 @@ async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 
 		async upsert({
 			category: _category, compensationText: _compensationText, organization: _organization, locations: _locations,
-			fields: _fields, compensation: _compensation, ...opportunity
+			fields: _fields, educationLevels: _educationLevels, compensation: _compensation, ...opportunity
 		}, now, organizationId, key) {
 			const existing = await db.select({ id: opportunities.id }).from(opportunities)
 				.where(and(
@@ -151,6 +152,24 @@ async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 			if (ids.size) await db.insert(opportunityFields).values([...ids].map(fieldId => ({ opportunityId, fieldId })));
 		},
 
+		async replaceEducationLevels(opportunityId, names) {
+			const ids = new Set<number>();
+			for (const name of names) {
+				// education_levels has no slug, so the row is found by its unique name.
+				const findId = async () => (await db.select({ id: educationLevels.id }).from(educationLevels)
+					.where(eq(educationLevels.name, name)).limit(1))[0]?.id;
+				const id = await findId()
+					?? (await db.insert(educationLevels).values({ name }).onConflictDoNothing().returning({ id: educationLevels.id }))[0]?.id
+					?? await findId();
+				if (id === undefined) throw new Error(`Could not ensure the ${name} education level lookup row.`);
+				ids.add(id);
+			}
+			await db.delete(opportunityEducationLevels).where(eq(opportunityEducationLevels.opportunityId, opportunityId));
+			if (ids.size) {
+				await db.insert(opportunityEducationLevels).values([...ids].map(educationLevelId => ({ opportunityId, educationLevelId })));
+			}
+		},
+
 		async setCompensation(opportunityId, compensation, now) {
 			await db.insert(opportunityCompensation).values({ opportunityId, ...compensation })
 				.onConflictDoUpdate({ target: opportunityCompensation.opportunityId, set: { ...compensation, updatedAt: now } });
@@ -210,7 +229,7 @@ async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 	};
 }
 
-// Shared by every source: upsert on (sourceName, externalId), link organization/category/locations/fields, keep pay, expire overdue rows,
+// Shared by every source: upsert on (sourceName, externalId), link organization/category/locations/fields/education levels, keep pay, expire overdue rows,
 // then link cross-board duplicates.
 export async function loadOpportunities(
 	sourceName: string,
@@ -230,6 +249,7 @@ export async function loadOpportunities(
 			await persistence.attachCategory(result.id, record.category);
 			if (record.locations) await persistence.replaceLocations(result.id, record.locations);
 			if (record.fields) await persistence.replaceFields(result.id, record.fields);
+			if (record.educationLevels) await persistence.replaceEducationLevels(result.id, record.educationLevels);
 			if (record.compensation || record.compensationText) {
 				await persistence.setCompensation(result.id, { ...record.compensation, rawText: record.compensationText }, now);
 			}

@@ -36,6 +36,8 @@ export type NormalizedOpportunity = {
 	workMode?: 'remote' | 'hybrid' | 'onsite' | null;
 	locations?: NormalizedLocation[];
 	fields?: NormalizedField[];
+	// Names of the seeded education_levels rows.
+	educationLevels?: string[];
 	compensation?: NormalizedCompensation | null;
 };
 
@@ -139,6 +141,20 @@ const FREEHIRE_FIELD_CATEGORIES: Record<string, string> = {
 const FREEHIRE_FIELDS = new Map(Object.entries(FREEHIRE_FIELD_CATEGORIES).flatMap(([name, categories]) =>
 	categories.split(' ').map(category => [category, { slug: name.toLowerCase().replaceAll(' ', '-'), name }] as const)));
 
+// Degree words per stored education level. Words match in any case; abbreviations only as written ("MS", not the "ms" of latency).
+// A degree named as preferred or a plus counts too: the levels list every degree a posting names, not only the required one.
+const DEGREE_PATTERNS: [level: string, words: RegExp, abbreviations: RegExp][] = [
+	['High School', /high school|secondary school diploma/i, /\bGED\b/],
+	['Undergraduate',
+		/associate['’]?s?\s+degree|associate of (arts|science|applied)|\b(two|2|four|4)-year degree|bachelor|undergraduate|baccalaureate|college (degree|student)|university student/i,
+		/\bA\.?A\.?S\.?\b|\bB\.?S\.?c?\b|\bB\.?A\.?\b(?=\s*(\/|or|in|degree|,))|\bBS(N|EE|ME)\b/],
+	['Graduate',
+		/\bmaster['’]?s\b|\bmasters?\s+(of|in|degree|program|student)|(?<!new )\bgraduate (degree|student|program|school)|advanced degree|doctora|medical school|law school|postdoc/i,
+		/\bM\.?S\.?c?\b(?!\s*(Office|Excel|Word|Teams|Project|SQL|Access|Outlook|PowerPoint|Dynamics|Azure))|\bMBA\b|\bMS[WN]\b|\bMPH\b|\bM\.?Eng\b|\bPh\.?\s?D|\bPHD\b|\bPsy\.?D|\bPharm\.?D|\bDNP\b|\bDPT\b|\bM\.D\.|\bMD\b(?=\s*(\/|degree|student|candidate))|\bD\.O\.|\bJ\.?D\.?\b(?=\s*(\/|or|degree|student|candidate))|\bDVM\b/],
+];
+export const educationLevelsIn = (text: string): string[] =>
+	DEGREE_PATTERNS.filter(([, words, abbreviations]) => words.test(text) || abbreviations.test(text)).map(([level]) => level);
+
 const freehireText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const freehireStrings = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map(item => item.trim()) : [];
@@ -228,7 +244,12 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 	// Search returns a truncated HTML preview; store it as plain text like the other sources.
 	const description = typeof job.description === 'string' ? cheerio.load(job.description).text().trim() : '';
 	const pay = freehireCompensation(job.enrichment);
-	const field = FREEHIRE_FIELDS.get(freehireText((job.enrichment as { category?: unknown } | null | undefined)?.category));
+	const enrichment = (job.enrichment ?? {}) as { category?: unknown; requirements?: unknown };
+	const field = FREEHIRE_FIELDS.get(freehireText(enrichment.category));
+	// The description is cut at about 1,000 characters, so the requirements list is read too; enrichment.education_level is
+	// only the highest degree accepted, so it is not used.
+	const requirements = Array.isArray(enrichment.requirements)
+		? enrichment.requirements.map(item => freehireText((item as { text?: unknown } | null)?.text)) : [];
 	const workMode = job.work_mode === 'remote' || job.work_mode === 'hybrid' || job.work_mode === 'onsite' ? job.work_mode : null;
 
 	return {
@@ -250,6 +271,7 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 		workMode,
 		locations: freehireLocations(job),
 		fields: field ? [field] : [],
+		educationLevels: educationLevelsIn([description, ...requirements].join('\n')),
 		compensation: pay.compensation,
 	};
 }

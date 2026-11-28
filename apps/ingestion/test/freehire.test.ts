@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { normalizeFreehire } from '../src/pipeline/normalize';
+import { educationLevelsIn, normalizeFreehire } from '../src/pipeline/normalize';
 import { extractFreehire, FREEHIRE_QUERIES, type FreehireJob } from '../src/sources/freehire';
 import { resetPoliteFetchState } from '../src/sources/politeFetch';
 
@@ -165,4 +165,28 @@ test('maps the job category to a seeded field, and other or missing categories t
 	assert.deepEqual(withCategory('other'), []);
 	assert.deepEqual(withCategory(undefined), []);
 	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, enrichment: undefined } }).fields, []);
+});
+
+test('finds every degree level a posting names', () => {
+	const both = ['Undergraduate', 'Graduate'];
+	assert.deepEqual(educationLevelsIn('Currently pursuing a BS, MS, or PhD in Robotics or a related field.'), both);
+	assert.deepEqual(educationLevelsIn("Working towards a Bachelor's or Master’s degree in Electrical Engineering"), both);
+	assert.deepEqual(educationLevelsIn('Possess or pursuing a PhD in Computer Science, Applied Math or Physics'), ['Graduate']);
+	assert.deepEqual(educationLevelsIn('High school diploma or GED.'), ['High School']);
+	assert.deepEqual(educationLevelsIn('Associate’s degree in a related discipline is preferred.'), ['Undergraduate']);
+	assert.deepEqual(educationLevelsIn('Current undergraduate students only'), ['Undergraduate']);
+	// Look-alikes that are not degrees.
+	assert.deepEqual(educationLevelsIn('Proficient in MS Office and MS Excel'), []);
+	assert.deepEqual(educationLevelsIn('Keep p99 latency under 10 ms. Office in Baltimore, MD, USA. Join our New Graduate Program.'), []);
+	assert.deepEqual(educationLevelsIn('Strong communication skills and a passion for learning'), []);
+});
+
+test('reads education levels from the requirements and description, not enrichment.education_level', () => {
+	const job = jobs[4]!;
+	const withRequirements = (requirements: unknown) => normalizeFreehire({
+		kind: 'internship', job: { ...job, enrichment: { ...(job.enrichment as object), education_level: 'phd', requirements } },
+	}).educationLevels;
+	assert.deepEqual(withRequirements([{ text: "Pursuing a Bachelor's degree in Business", priority: 'required' }, null]), ['Undergraduate']);
+	assert.deepEqual(withRequirements(undefined), []);
+	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, description: '<p>MBA candidates welcome</p>' } }).educationLevels, ['Graduate']);
 });

@@ -36,6 +36,7 @@ test('loadOpportunities is repeatable, preserves first-seen time, and isolates f
     },
     async replaceLocations() {},
     async replaceFields() {},
+    async replaceEducationLevels() {},
     async setCompensation() {},
     async expireOverdue() { return 0; },
     ...noDedupe,
@@ -63,6 +64,7 @@ test('loadOpportunities expires overdue rows for its source even when there are 
     async attachCategory() {},
     async replaceLocations() {},
     async replaceFields() {},
+    async replaceEducationLevels() {},
     async setCompensation() {},
     async expireOverdue(sourceName) {
       expiredSources.push(sourceName);
@@ -85,6 +87,7 @@ test('loadOpportunities links each record to its own category and keeps pay text
     async attachCategory(id, category) { calls.push(`${id}:category:${category.slug}`); },
     async replaceLocations() { throw new Error('these sources have no locations'); },
     async replaceFields() { throw new Error('these sources have no fields'); },
+    async replaceEducationLevels() { throw new Error('these sources have no education levels'); },
     async setCompensation(id, compensation) { calls.push(`${id}:pay:${JSON.stringify(compensation)}`); },
     async expireOverdue() { return 0; },
     ...noDedupe,
@@ -100,7 +103,7 @@ test('loadOpportunities links each record to its own category and keeps pay text
   assert.deepEqual(calls, ['g1:category:grant', `${'a'.repeat(64)}:category:scholarship`, `${'a'.repeat(64)}:pay:{"rawText":"$500"}`]);
 });
 
-test('loadOpportunities links a Freehire job to its organization, locations, fields and structured pay', async () => {
+test('loadOpportunities links a Freehire job to its organization, locations, fields, education levels and structured pay', async () => {
   const jobs = JSON.parse(readFileSync(new URL('./fixtures/freehire-jobs.json', import.meta.url), 'utf8')) as FreehireJob[];
   const calls: unknown[] = [];
   const store: OpportunityStore = {
@@ -109,12 +112,14 @@ test('loadOpportunities links a Freehire job to its organization, locations, fie
     async attachCategory(id, category) { calls.push(['category', id, category.slug]); },
     async replaceLocations(id, locations) { calls.push(['locations', id, locations]); },
     async replaceFields(id, fields) { calls.push(['fields', id, fields]); },
+    async replaceEducationLevels(id, levels) { calls.push(['education', id, levels]); },
     async setCompensation(id, compensation) { calls.push(['pay', id, compensation]); },
     async expireOverdue() { return 0; },
     ...noDedupe,
   };
 
-  await loadOpportunities('freehire', [normalizeFreehire({ kind: 'internship', job: jobs[4]! })], store);
+  const job = { ...jobs[4]!, enrichment: { ...(jobs[4]!.enrichment as object), requirements: [{ text: 'Pursuing a BS or MS in Engineering' }] } };
+  await loadOpportunities('freehire', [normalizeFreehire({ kind: 'internship', job })], store);
 
   assert.deepEqual(calls, [
     ['org', { name: 'SharkNinja', slug: 'sharkninja' }],
@@ -122,6 +127,7 @@ test('loadOpportunities links a Freehire job to its organization, locations, fie
     ['category', 'opp-1', 'internship'],
     ['locations', 'opp-1', [{ city: 'Needham', stateRegion: 'Massachusetts', country: 'United States', countryCode: 'US' }]],
     ['fields', 'opp-1', [{ slug: 'business', name: 'Business' }]],
+    ['education', 'opp-1', ['Undergraduate', 'Graduate']],
     ['pay', 'opp-1', {
       compensationType: 'pay', isPaid: true, minAmount: '26.00', maxAmount: '35.00', currency: 'USD', period: 'hour', rawText: '$26–$35/hour',
     }],
