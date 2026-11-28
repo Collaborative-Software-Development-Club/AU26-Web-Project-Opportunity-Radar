@@ -59,19 +59,46 @@ test('reads a student role from whole words in the title, and never from "Intern
 		'Software Engineer, Intern', 'Data Science Internship', 'Summer 2027 Interns', 'INTERN - Finance', 'Product Design Intern (Summer 2027)',
 		'Mechanical Engineering Co-op', 'Electrical Engineering - 2027 January Co-Op', 'Software Coop',
 		// Both signals: the internship wins.
-		'Early Career Software Engineer Intern',
+		'Early Career Software Engineer Intern', 'Technology Consulting Intern - Entry-Level',
 	]) assert.equal(kind(title), 'internship', title);
 	for (const title of [
 		'Software Engineer, New Grad', 'Software Development Engineer - New Graduate', 'Software Engineer, University Grad',
 		'University Graduate, Hardware', 'Analyst (Recent Graduates)', 'College Grad 2027 - Sales', 'Software Engineer, Early Career (AI)',
 		'Early-Career Researcher', '2027 Early Careers Programme',
+		'Associate Consultant - Entry-Level Technology Consulting', 'Entry Level Software Engineer', 'Technical Recruiter (Entry Level)',
 	]) assert.equal(kind(title), 'new-grad', title);
 	for (const title of [
 		'Internal Tools Engineer', 'International Sales', 'Backend Engineer, Internationalisation', 'Head of Americas Internal Audit',
-		'Internist', 'University Recruiter', 'Key Account Director, Campus', 'Graduate Program Manager', 'Senior Software Engineer',
-		'Cooperative Programs Lead', 'Renewable Energy Analyst',
+		'Internist', 'Key Account Director, Campus', 'Graduate Program Manager', 'Senior Software Engineer',
+		'Cooperative Programs Lead', 'Renewable Energy Analyst', 'Junior Payroll Specialist', 'Early-Mid Career Electrical Engineer',
 	]) assert.equal(kind(title), null, title);
 	assert.equal(studentKind(stripe, {}), null);
+});
+
+test('drops a staff job that only names students, and keeps the role when the student word is the role itself', () => {
+	const kind = (title: string) => studentKind(stripe, { title });
+	for (const title of [
+		'Program Manager, Intern Experience', 'Head of Early Career Recruiting', 'Internship Program Manager', 'University Recruiter',
+		'Campus Recruiting Coordinator', 'Internship Coordinator', 'Early Career Recruiter', 'Early Career Talent Advisor (Campus/University Recruiter)',
+		'Early Careers Programme Lead', 'New Grad Recruiter', 'Co-op Program Coordinator',
+	]) assert.equal(kind(title), null, title);
+	for (const title of [
+		// The intern word ends the role, whatever stands before it.
+		'Recruiting Intern', 'University Recruiting Intern', 'MBA Program Manager Intern [Summer 2027]', 'Technical Program Management Intern',
+		'User Experience Research Intern', 'Early Career Recruiting Intern', 'Winter 2027 Technical Program Management Co-op',
+		// A programme is not a staff job, and a dash or a comma starts the team.
+		'Summer Internship Program - Software Engineering', 'Internship - Brand Experience and Community Outreach',
+	]) assert.equal(kind(title), 'internship', title);
+	for (const title of [
+		'Capital Markets Specialist I (2027 Early Career Program)', '2027 Early Career Technical Program Manager', 'NEW GRAD - Recruiting Coordinator',
+		'Technical Recruiter - New Grad', 'Recent Graduate – Recruiter', 'Early Career Software Engineer, Developer Experience',
+		'Entry Level Recruiter', 'Entry-Level Talent Acquisition Coordinator',
+		// A level next to the new-grad word is still an entry role.
+		'Software Engineer II New College Grad- Master\'s (Chandler, AZ)', 'Engineer II, Software - Perception (SD/DC/Bos) - New Grad - 6139',
+		'[2027] Senior Machine Learning Engineer - PhD Early Career', 'Staff Nurse I/New Grad, Emergency Services', 'Product Manager: New Grad Accelerator',
+	]) assert.equal(kind(title), 'new-grad', title);
+	// The employer's own label still counts.
+	assert.equal(studentKind(palantir, { text: 'Campus Recruiting Coordinator', categories: { commitment: 'Internship' } }), 'internship');
 });
 
 test('takes Lever commitment and Ashby employmentType as the internship signal', () => {

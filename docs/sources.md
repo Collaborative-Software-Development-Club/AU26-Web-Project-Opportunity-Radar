@@ -125,8 +125,11 @@ A deadline changes what users see. The loader marks an active Freehire row `expi
 
 - **Category:** Internship or New Grad. The source keeps a posting only when it carries a student signal, and files a posting with both signals as an internship, as Freehire does.
   - Internship: the title has the word `intern`, `interns`, `internship`, `internships`, `co-op` or `coop`, or Lever's `categories.commitment` has one of them ("Internship", "Intern", "Internship/Co-op"), or Ashby's `employmentType` is `Intern`.
-  - New Grad: the title has `new grad`, `university grad`, `college grad` or `recent grad` (also with `graduate`, a plural or a hyphen), or `early career` or `early careers`.
-  - The match is on whole words in any case, so "Internal Tools Engineer", "International Sales" and "Backend Engineer, Internationalisation" do not match. A title that names students as the audience does match: the check below kept "Program Manager, Intern Experience" and "Head of Early Career Recruiting".
+  - New Grad: the title has `new grad`, `university grad`, `college grad` or `recent grad` (also with `graduate`, a plural or a hyphen), `early career` or `early careers`, or `entry level` or `entry-level`.
+  - The match is on whole words in any case, so "Internal Tools Engineer", "International Sales" and "Backend Engineer, Internationalisation" do not match.
+  - A student word is no signal when a staff word follows it directly: `experience`, a word that starts with `recruit`, `talent`, `coordinator`, or `program` and then `manager`, `lead`, `coordinator` or `director`. This drops "Program Manager, Intern Experience", "Head of Early Career Recruiting", "Internship Program Manager" and "Internship Coordinator". "University Recruiter" and "Campus Recruiting Coordinator" have no student signal at all. The role stays when the student word ends it or a dash or comma comes first: "Recruiting Intern", "MBA Program Manager Intern", "New Grad - Recruiting Coordinator", "Technical Recruiter - New Grad", "2027 Early Career Technical Program Manager". `entry level` is exempt, because it names the level of the job itself ("Entry Level Recruiter"). An "Early Career Recruiter" can be either kind of job, and the rule drops it.
+  - A level in the title does not drop a posting. The titles in the check and in 400 Freehire hits that pair a level with a new-grad word are entry roles: "Engineer II, Software - Perception - New Grad", "Software Engineer II New College Grad- Master's", "[2027] Senior Machine Learning Engineer - PhD Early Career".
+  - Not matched: "Junior", "Graduate" on its own ("Graduate Deep Learning Researcher"), "Student Worker" and "Early-Mid Career".
 
 - **Field Mapping** (`normalizeAtsPosting` in `src/pipeline/normalize.ts`):
 
