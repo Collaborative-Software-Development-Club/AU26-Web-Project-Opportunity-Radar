@@ -63,7 +63,7 @@ Run a source with `npm run ingest -w @radar/ingestion -- <source> [options]`. Ev
 | title | `title` |
 | summary | `enrichment.summary`, a few sentences that Freehire's model writes about the posting, trimmed. `null` when Freehire gives none, which is most postings: 38 of the 400 hits fetched on 2026-11-28 had one, at most 390 characters long. The opportunity search (`q`) matches the title and the summary, so a word in the summary also finds the row |
 | description | `description`, the full posting as plain text. Ingestion stores only the first 1,000 characters, cut at a word and ending in "…", because the opportunity list returns the description of every row. It reads the full text to find the education levels and does not store it |
-| deadline | none: always `null` today (see "Application deadlines" below) |
+| deadline | the date that follows a deadline phrase in the full `description`, for example "CLOSING DATE: 1/15/2027" or "Please apply by December 31, 2026", stored as the end of that day in UTC. `null` when the text states no such date, which is most postings. The structured `application_deadline` is not used (see "Application deadlines" below) |
 | location | `cities` and `countries`; state names come from `location`. A posting with more than one country keeps countries only |
 | workMode | `work_mode` when it is `remote`, `hybrid` or `onsite` |
 | applicationUrl | `url`; the row is skipped when it is not an http(s) URL |
@@ -87,6 +87,12 @@ Ticket: "Ingestion: find application deadlines for job listings". On 2026-11-28 
 4. Terms and `robots.txt`: see the next section.
 
 Result: Freehire gives a usable deadline for very few rows. The structured field was on 0.75% of hits, all three with the 360-day offset. The description preview states a deadline for 3.25% of hits, 11 of the 13 from one employer.
+
+Full text, checked the same day. The `/agent/jobs/search` fetch (400 hits, 395 of them also in the fetch above) gives the whole description. 18 hits (4.5%) state a deadline with a date. They are the 11 El Paso Electric internships and the 2 BMO rows above, 2 USA Hockey internships ("submit a cover letter, current resume, and list of references by January 8, 2027"), PQShield ("Applications will close on 8th February 2027"), Applied Materials ("Please apply by December 31, 2026") and one posting that gives a window ("Application Window: November 23, 2026 – January 29, 2027"). The preview showed 13 of the 18. One more posting gives a deadline with no date ("45 days from the posting date"). The structured `application_deadline` was again on 3 hits, all from `jobgether` and each 360 days after `posted_at`.
+
+Ingestion reads the deadline from the text (`freehireDeadline` in `src/pipeline/normalize.ts`). It sets `applicationDeadline` only where a deadline phrase stands directly before a date with a month and a day. The phrases are "closing date", "application deadline", "deadline to apply", "applications close", "applications are due", "apply by", "apply before", "apply no later than", "accepted through", "accepted until", "posting closes", and "submit" followed by "by" or "until" in the same sentence. A numeric date is read month first. A date with no year takes the first year that puts it on or after `posted_at`. The date must fall on or after `posted_at` and at most 12 months after it, and otherwise the deadline stays `null`. The stored time is 23:59:59.999 UTC of that day, as for Grants.gov and Scholarships360. The structured field is not used. Over the 400 hits the rule set 17 deadlines and read each one correctly. It does not read the window form. None of the 17 hits has a `url` in a keyless read, so the loader skips every one of them today (see the last point of the next section).
+
+A deadline changes what users see. The loader marks an active Freehire row `expired` once its deadline has passed (`expireOverdue` in `src/pipeline/persist.ts`), and the opportunity list leaves out a row with a passed deadline unless the request sets `includeExpired`. A date that is read too early would hide a posting that is still open.
 
 ### Terms and robots.txt (checked 2026-11-28)
 

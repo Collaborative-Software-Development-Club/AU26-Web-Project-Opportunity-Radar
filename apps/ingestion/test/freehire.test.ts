@@ -117,6 +117,33 @@ test('takes the summary from enrichment.summary, or null when it is missing or b
 	assert.equal(normalizeFreehire({ kind: 'internship', job: { ...job, enrichment: undefined } }).summary, null);
 });
 
+test('reads an application deadline only from a deadline phrase next to a date', () => {
+	const deadline = (description: string, posted_at: unknown = '2026-11-25T00:00:00Z') =>
+		normalizeFreehire({ kind: 'internship', job: { ...jobs[0]!, description, posted_at } }).applicationDeadline?.toISOString() ?? null;
+	// The end of the stated day in UTC, like the other sources.
+	assert.equal(deadline('*DATE POSTED:* *11/25/2026* *CLOSING DATE:* *1/15/2027*'), '2027-01-15T23:59:59.999Z');
+	assert.equal(deadline('Application Deadline:\n\n12/03/2026\n\nAddress:'), '2026-12-03T23:59:59.999Z');
+	assert.equal(deadline('Please apply by December 31, 2026. This position may close early.'), '2026-12-31T23:59:59.999Z');
+	assert.equal(deadline('Applications will close on 8th February 2027 with interviews the week after.'), '2027-02-08T23:59:59.999Z');
+	assert.equal(deadline('Candidates should submit a cover letter and resume until January 8, 2027.'), '2027-01-08T23:59:59.999Z');
+	// No year: the first such date on or after the posting date.
+	assert.equal(deadline('Apply by January 15.'), '2027-01-15T23:59:59.999Z');
+	assert.equal(deadline('Apply by Friday, December 4'), '2026-12-04T23:59:59.999Z');
+	// Before the posting date, more than 12 months after it, or not a calendar date.
+	assert.equal(deadline('Application deadline: 11/01/2026'), null);
+	assert.equal(deadline('Application deadline: 12/15/2027'), null);
+	assert.equal(deadline('Closing date: 2/30/2027'), null);
+	// A date that is not next to a deadline phrase, a deadline with no date, and a posting with no posting date.
+	for (const text of [
+		'Internship duration: May 31, 2027 - August 6, 2027',
+		'Start Date: January 18, 2027 End Date: April 15, 2027',
+		'This position was posted on 11/27/2026. The application deadline for this position is 45 days from the posting date.',
+		'Application Window Notice Nov 30 2026 12:00 AM: the window stays open until at least that date.',
+		'Applications will be accepted on an ongoing basis until the requisition is closed.',
+	]) assert.equal(deadline(text), null, text);
+	assert.equal(deadline('Closing date: 1/15/2027', null), null);
+});
+
 test('files new-grad hits under their own category and marks closed postings', () => {
 	const opportunity = normalizeFreehire({ kind: 'new-grad', job: { ...jobs[2]!, closed_at: '2026-11-04T00:00:00Z' } });
 	assert.deepEqual(opportunity.category, { slug: 'new-grad', name: 'New Grad' });

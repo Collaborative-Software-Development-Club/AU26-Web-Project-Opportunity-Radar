@@ -226,6 +226,35 @@ function freehireLocations(job: FreehireRecord['job']): NormalizedLocation[] {
 	return cities.map(city => ({ city, stateRegion: code === 'US' ? usState(display, city) : null, country: country(code), countryCode: code }));
 }
 
+// An application deadline is read only where a deadline phrase stands right before a date with a month and a day:
+// "CLOSING DATE: 1/15/2027", "Please apply by December 31, 2026", "Applications will close on 8th February 2027".
+// Numeric dates are read month first, as US postings write them.
+const MONTH_NAME = String.raw`(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?`;
+const DEADLINE = new RegExp(
+	String.raw`(?:closing date|application deadline|deadline to apply|applications?\s+(?:will\s+)?(?:close|closes|are due|due)|apply\s+(?:by|before|no later than)|accepted\s+(?:through|until)|posting closes|submit\b[^.\n]{0,80}?\b(?:by|until))`
+	+ String.raw`\W*(?:(?:is|on)\s+)?\W*(?:[a-z]+day,?\s+)?`
+	+ String.raw`(?:(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])|${MONTH_NAME}\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?|(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?${MONTH_NAME}(?:,?\s+(\d{4}))?)`,
+	'gi');
+
+// The first stated deadline that falls on or after the posting date and at most 12 months after it. A date with no year
+// takes the first year that puts it on or after the posting date. Like the other sources, the deadline is the end of that UTC day.
+function freehireDeadline(text: string, postedAt: Date | null): Date | null {
+	if (!postedAt) return null;
+	const latest = new Date(postedAt);
+	latest.setUTCFullYear(latest.getUTCFullYear() + 1);
+	const monthIndex = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase());
+	for (const match of text.matchAll(DEADLINE)) {
+		const [month, day, year] = match[1] ? [Number(match[1]) - 1, match[2], match[3]]
+			: match[4] ? [monthIndex(match[4]), match[5], match[6]] : [monthIndex(match[8]!), match[7], match[9]];
+		const years = year ? [Number(year.length === 2 ? `20${year}` : year)] : [postedAt.getUTCFullYear(), postedAt.getUTCFullYear() + 1];
+		for (const candidate of years) {
+			const deadline = endOfUtcDay(candidate, month, Number(day));
+			if (deadline && deadline >= postedAt && deadline <= latest) return deadline;
+		}
+	}
+	return null;
+}
+
 const FREEHIRE_PERIODS = new Set(['hour', 'day', 'month', 'year']);
 // numeric(12, 2) holds up to 10 digits before the point.
 const validAmount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 1e10;
@@ -274,7 +303,8 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 	// The URL is rendered as a link for users, so only http(s) gets through.
 	if (!/^https?:$/.test(URL.parse(url)?.protocol ?? '')) throw new Error(`Freehire job ${publicSlug} has an invalid url.`);
 
-	const postedAt = typeof job.posted_at === 'string' ? new Date(job.posted_at) : null;
+	const posted = typeof job.posted_at === 'string' ? new Date(job.posted_at) : null;
+	const postedAt = posted && !Number.isNaN(posted.getTime()) ? posted : null;
 	// The agent search returns the whole posting as plain text. The API list returns the description of every row, so only
 	// a preview is stored, cut at a word; the education levels are matched on the full text.
 	const text = freehireText(job.description);
@@ -296,11 +326,11 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 		description: description || null,
 		applicationUrl: url,
 		sourceUrl: `https://freehire.me/jobs/${encodeURIComponent(publicSlug)}`,
-		applicationDeadline: null,
+		applicationDeadline: freehireDeadline(text, postedAt),
 		externalId: publicSlug,
 		sourceType: 'api',
 		sourceName: FREEHIRE_SOURCE_NAME,
-		postedAt: postedAt && !Number.isNaN(postedAt.getTime()) ? postedAt : null,
+		postedAt,
 		status: job.closed_at ? 'closed' : 'active',
 		category: FREEHIRE_CATEGORIES[kind],
 		compensationText: pay.text,
