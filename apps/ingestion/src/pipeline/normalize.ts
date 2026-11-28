@@ -4,6 +4,7 @@ import { GRANTS_GOV_SOURCE_NAME, type GrantsGovSearchHit } from '../sources/gran
 import type { RawOpportunity } from '../sources/types';
 
 export type NormalizedOrganization = { name: string; slug: string };
+export type NormalizedField = { slug: string; name: string };
 export type NormalizedLocation = { city: string | null; stateRegion: string | null; country: string; countryCode: string | null };
 export type NormalizedCompensation = {
 	compensationType: 'pay';
@@ -34,6 +35,7 @@ export type NormalizedOpportunity = {
 	organization?: NormalizedOrganization | null;
 	workMode?: 'remote' | 'hybrid' | 'onsite' | null;
 	locations?: NormalizedLocation[];
+	fields?: NormalizedField[];
 	compensation?: NormalizedCompensation | null;
 };
 
@@ -126,6 +128,17 @@ const FREEHIRE_CATEGORIES = {
 	'new-grad': { slug: 'new-grad', name: 'New Grad' },
 } as const;
 
+// Freehire job categories (enrichment.category) per seeded field; the rest (other, design, education, legal, …) get no field.
+const FREEHIRE_FIELD_CATEGORIES: Record<string, string> = {
+	'Computer Science': 'software_engineering backend frontend fullstack mobile devops sre network_engineering system_administration it_support qa security blockchain architecture developer_relations ai_engineering',
+	'Data Science': 'data_engineering data_science data_analytics ml_ai',
+	Engineering: 'hardware embedded telecommunications_engineering engineering_design industrial_engineering manufacturing occupational_safety',
+	Business: 'product project_management marketing sales business_analysis solutions_engineering customer_success recruiting hr finance operations management administration logistics',
+	'Public Health': 'healthcare',
+};
+const FREEHIRE_FIELDS = new Map(Object.entries(FREEHIRE_FIELD_CATEGORIES).flatMap(([name, categories]) =>
+	categories.split(' ').map(category => [category, { slug: name.toLowerCase().replaceAll(' ', '-'), name }] as const)));
+
 const freehireText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const freehireStrings = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map(item => item.trim()) : [];
@@ -215,6 +228,7 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 	// Search returns a truncated HTML preview; store it as plain text like the other sources.
 	const description = typeof job.description === 'string' ? cheerio.load(job.description).text().trim() : '';
 	const pay = freehireCompensation(job.enrichment);
+	const field = FREEHIRE_FIELDS.get(freehireText((job.enrichment as { category?: unknown } | null | undefined)?.category));
 	const workMode = job.work_mode === 'remote' || job.work_mode === 'hybrid' || job.work_mode === 'onsite' ? job.work_mode : null;
 
 	return {
@@ -235,6 +249,7 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 		organization: freehireOrganization(job),
 		workMode,
 		locations: freehireLocations(job),
+		fields: field ? [field] : [],
 		compensation: pay.compensation,
 	};
 }

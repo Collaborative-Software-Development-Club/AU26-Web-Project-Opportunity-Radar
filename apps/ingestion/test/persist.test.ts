@@ -35,6 +35,7 @@ test('loadOpportunities is repeatable, preserves first-seen time, and isolates f
       if (opportunityId === '2') throw new Error('simulated category failure');
     },
     async replaceLocations() {},
+    async replaceFields() {},
     async setCompensation() {},
     async expireOverdue() { return 0; },
     ...noDedupe,
@@ -61,6 +62,7 @@ test('loadOpportunities expires overdue rows for its source even when there are 
     async upsert() { throw new Error('upsert should not run'); },
     async attachCategory() {},
     async replaceLocations() {},
+    async replaceFields() {},
     async setCompensation() {},
     async expireOverdue(sourceName) {
       expiredSources.push(sourceName);
@@ -82,6 +84,7 @@ test('loadOpportunities links each record to its own category and keeps pay text
     async upsert(record) { return { id: record.externalId, inserted: true }; },
     async attachCategory(id, category) { calls.push(`${id}:category:${category.slug}`); },
     async replaceLocations() { throw new Error('these sources have no locations'); },
+    async replaceFields() { throw new Error('these sources have no fields'); },
     async setCompensation(id, compensation) { calls.push(`${id}:pay:${JSON.stringify(compensation)}`); },
     async expireOverdue() { return 0; },
     ...noDedupe,
@@ -97,7 +100,7 @@ test('loadOpportunities links each record to its own category and keeps pay text
   assert.deepEqual(calls, ['g1:category:grant', `${'a'.repeat(64)}:category:scholarship`, `${'a'.repeat(64)}:pay:{"rawText":"$500"}`]);
 });
 
-test('loadOpportunities links a Freehire job to its organization, locations and structured pay', async () => {
+test('loadOpportunities links a Freehire job to its organization, locations, fields and structured pay', async () => {
   const jobs = JSON.parse(readFileSync(new URL('./fixtures/freehire-jobs.json', import.meta.url), 'utf8')) as FreehireJob[];
   const calls: unknown[] = [];
   const store: OpportunityStore = {
@@ -105,6 +108,7 @@ test('loadOpportunities links a Freehire job to its organization, locations and 
     async upsert(record, _now, organizationId) { calls.push(['upsert', record.workMode, organizationId]); return { id: 'opp-1', inserted: true }; },
     async attachCategory(id, category) { calls.push(['category', id, category.slug]); },
     async replaceLocations(id, locations) { calls.push(['locations', id, locations]); },
+    async replaceFields(id, fields) { calls.push(['fields', id, fields]); },
     async setCompensation(id, compensation) { calls.push(['pay', id, compensation]); },
     async expireOverdue() { return 0; },
     ...noDedupe,
@@ -117,6 +121,7 @@ test('loadOpportunities links a Freehire job to its organization, locations and 
     ['upsert', 'hybrid', 'org-1'],
     ['category', 'opp-1', 'internship'],
     ['locations', 'opp-1', [{ city: 'Needham', stateRegion: 'Massachusetts', country: 'United States', countryCode: 'US' }]],
+    ['fields', 'opp-1', [{ slug: 'business', name: 'Business' }]],
     ['pay', 'opp-1', {
       compensationType: 'pay', isPaid: true, minAmount: '26.00', maxAmount: '35.00', currency: 'USD', period: 'hour', rawText: '$26–$35/hour',
     }],

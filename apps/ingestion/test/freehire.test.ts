@@ -155,3 +155,14 @@ test('falls back to country-only locations when cities are missing or span count
 	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, countries: ['us', 'ca'] } }).locations, countriesOnly);
 	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, cities: [], countries: [] } }).locations, []);
 });
+
+test('maps the job category to a seeded field, and other or missing categories to no field', () => {
+	const job = jobs[4]!;
+	const withCategory = (category: unknown) => normalizeFreehire({ kind: 'internship', job: { ...job, enrichment: { ...(job.enrichment as object), category } } }).fields;
+	assert.deepEqual(normalizeFreehire({ kind: 'internship', job }).fields, [{ slug: 'business', name: 'Business' }]);
+	assert.deepEqual(withCategory('healthcare'), [{ slug: 'public-health', name: 'Public Health' }]);
+	assert.deepEqual(withCategory('ml_ai'), [{ slug: 'data-science', name: 'Data Science' }]);
+	assert.deepEqual(withCategory('other'), []);
+	assert.deepEqual(withCategory(undefined), []);
+	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, enrichment: undefined } }).fields, []);
+});

@@ -11,7 +11,7 @@ migration commands.
 | opportunities → opportunity_compensation | Zero or one compensation row; unique opportunity ID; cascade delete |
 | categories / opportunity_categories | Many-to-many opportunity classification |
 | locations / opportunity_locations | Many-to-many geographic associations |
-| fields / opportunity_fields | Many-to-many academic/professional fields |
+| fields / opportunity_fields | Many-to-many academic/professional fields; Freehire ingestion maps `enrichment.category` to one seeded field (`healthcare` → Public Health) and replaces the links each run, with none for `other` or unmapped values |
 | education_levels / opportunity_education_levels | Many-to-many education eligibility; no education slug |
 | saved_opportunities | User bookmarks; composite user/opportunity primary key |
 | user_categories / user_locations / user_fields / user_education_levels | Many-to-many user preferences against the same lookup tables |
