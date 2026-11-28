@@ -154,12 +154,28 @@ const FREEHIRE_FIELDS = new Map(Object.entries(FREEHIRE_FIELD_CATEGORIES).flatMa
 // Words match in any case; abbreviations only as written ("MS", not the "ms" of latency).
 // A degree named as preferred or a plus counts too: the levels list every degree a posting names, not only the required one.
 // Graduate study with no level named ("graduate student", "advanced degree") is in both Master and PhD.
-const DEGREE_PATTERNS: [level: string, words: RegExp, abbreviations: RegExp][] = [
+// A college class-year word counts only in a student context ("rising junior", "junior or senior standing", "current
+// juniors"), never as a job level ("Senior Engineer", "junior staff") and never after "high school".
+const CLASS_YEAR = String.raw`(?<!high school\s)(?:freshm[ae]n|sophomores?|juniors?|seniors?)`;
+// What may follow a class-year word that stands as a noun. A job title ("senior engineers") is not in the list.
+const AFTER_CLASS_YEAR = String.raw`(?=\s*(?:[,.;:)/]|$|(?:or|and|in|at|with|who|pursuing|majoring|studying|enrolled|preferred|students?|standing|years?|status)(?![\w-])))`;
+const STUDENT_STAGE = new RegExp([
+	String.raw`\b(?:rising|graduating)\s+${CLASS_YEAR}\b`,
+	String.raw`\b(?:college|university|undergraduate|undergrad|current|incoming|entering)\s+${CLASS_YEAR}\b${AFTER_CLASS_YEAR}`,
+	String.raw`\b${CLASS_YEAR}[- ](?:year|standing|status)\b(?!\s+(?:in|of|at)\s+high school)`,
+	String.raw`\b${CLASS_YEAR}\s*(?:,|/|&|or|and)\s*(?:or\s+|and\s+)?(?:rising\s+)?${CLASS_YEAR}\b${AFTER_CLASS_YEAR}`,
+	String.raw`(?<!high school\s)\b(?:freshm[ae]n|sophomores?|(?:upper|under)[- ]?class(?:man|men))\b`,
+	// A phrase with no level counts only when it names a college or university as the place of study.
+	String.raw`\b(?:enrolled|enrollment|pursuing)\s+(?:in\s+|at\s+)?(?:or [a-z ]{1,30}? from\s+)?(?:an?\s+|the\s+)?(?:(?:accredited|four[- ]year|4[- ]year)\s+)*(?:college|university)\b`,
+].join('|'), 'im');
+
+const DEGREE_PATTERNS: [level: string, ...patterns: RegExp[]][] = [
 	['High School', /high school|secondary school diploma/i, /\bGED\b/],
 	['Associate', /associate['’]?s?\s+degree|associate of (arts|science|applied)|\b(two|2)-year degree/i, /\bA\.?A\.?S\.?\b|\bADN\b/],
 	['Bachelor',
-		/\b(four|4)-year degree|bachelor|undergraduate|baccalaureate|college (degree|student)|university student/i,
-		/\bB\.?S\.?c?\b|\bB\.?A\.?\b(?=\s*(\/|or|in|degree|,))|\bBS(N|EE|ME)\b/],
+		/\b(four|4)-year degree|bachelor|undergrad|baccalaureate|college (degree|student)|university student/i,
+		/\bB\.?S\.?c?\b|\bB\.?A\.?\b(?=\s*(\/|or|in|degree|,))|\bBS(N|EE|ME)\b/,
+		STUDENT_STAGE],
 	['Master',
 		/\bmaster['’]?s\b|\bmasters?\s+(of|in|degree|program|student)|(?<!new )\bgraduate (degree|student|program|school)|advanced degree/i,
 		// shortcut: "MS" after a capitalized word and a comma, or before a ZIP code, is read as Mississippi, so "Computer Science, MS" is missed; list the degree words allowed before the comma if postings write it that way.
@@ -169,7 +185,7 @@ const DEGREE_PATTERNS: [level: string, words: RegExp, abbreviations: RegExp][] =
 		/\bPh\.?\s?D|\bPHD\b|\bPsy\.?D|\bPharm\.?D|\bDNP\b|\bDPT\b|\bM\.D\.|\bMD\b(?=\s*(\/|degree|student|candidate))|\bD\.O\.|\bJ\.?D\.?\b(?=\s*(\/|or|degree|student|candidate))|\bDVM\b/],
 ];
 export const educationLevelsIn = (text: string): string[] =>
-	DEGREE_PATTERNS.filter(([, words, abbreviations]) => words.test(text) || abbreviations.test(text)).map(([level]) => level);
+	DEGREE_PATTERNS.filter(([, ...patterns]) => patterns.some(pattern => pattern.test(text))).map(([level]) => level);
 const FREEHIRE_EDUCATION_LEVELS = new Map([['bachelor', 'Bachelor'], ['master', 'Master'], ['phd', 'PhD']]);
 
 const freehireText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');

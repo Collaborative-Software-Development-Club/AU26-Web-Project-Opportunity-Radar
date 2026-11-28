@@ -202,12 +202,46 @@ test('finds every degree level a posting names', () => {
 	assert.deepEqual(educationLevelsIn('Current undergraduate students only'), ['Bachelor']);
 	assert.deepEqual(educationLevelsIn('Open to college students'), ['Bachelor']);
 	// Graduate study with no level named counts for both.
-	assert.deepEqual(educationLevelsIn('Open to rising seniors and graduate students.'), ['Master', 'PhD']);
+	assert.deepEqual(educationLevelsIn('Open to graduate students.'), ['Master', 'PhD']);
+	assert.deepEqual(educationLevelsIn('Open to rising seniors and graduate students.'), ['Bachelor', 'Master', 'PhD']);
 	assert.deepEqual(educationLevelsIn('Advanced degree in engineering preferred'), ['Master', 'PhD']);
 	// Look-alikes that are not degrees.
 	assert.deepEqual(educationLevelsIn('Proficient in MS Office and MS Excel'), []);
 	assert.deepEqual(educationLevelsIn('Keep p99 latency under 10 ms. Office in Baltimore, MD, USA. Join our New Graduate Program.'), []);
 	assert.deepEqual(educationLevelsIn('Strong communication skills and a passion for learning'), []);
+});
+
+test('reads a college class year as Bachelor in a student context, and never a job level', () => {
+	for (const text of [
+		'We primarily seek rising seniors graduating between August 2027 and June 2028',
+		'Current junior or senior preferred',
+		'Candidates must have completed 6 semesters or obtained Junior status studying Chemical Engineering',
+		'Applicants must be at least college juniors, with a 3.0 GPA',
+		'Have you completed your sophomore or junior year?',
+		'Open to current juniors.',
+		'Eligible candidates should be entering their senior year',
+		'Strong performers, particularly graduating seniors, get full-time offers',
+		'Upperclassmen preferred',
+		'Open to undergrad students',
+	]) assert.deepEqual(educationLevelsIn(text), ['Bachelor'], text);
+	assert.deepEqual(educationLevelsIn('Open to high school juniors and seniors'), ['High School']);
+	assert.deepEqual(educationLevelsIn('Apply during your senior year of high school'), ['High School']);
+	for (const text of [
+		'Senior Engineer', 'Junior Developer', 'Reports to senior leadership', 'Mentor junior staff',
+		'Work with junior and senior engineers', 'Partner with senior and junior in-house counsel',
+		'Reports to: Senior Manager, Quality Management', 'Support programs for seniors in our community',
+	]) assert.deepEqual(educationLevelsIn(text), [], text);
+});
+
+test('reads a phrase with no level as Bachelor only when it names a college or university as the place of study', () => {
+	assert.deepEqual(educationLevelsIn('You must be enrolled at an accredited college or university at the time of the internship.'), ['Bachelor']);
+	assert.deepEqual(educationLevelsIn('Currently enrolled in or recently graduated from a college or university program.'), ['Bachelor']);
+	assert.deepEqual(educationLevelsIn('Pursuing college or university accredited degree program'), ['Bachelor']);
+	for (const text of [
+		'Currently enrolled in a degree program related to physical sciences', 'Pursuing a degree in physics or engineering',
+		'Expected graduation between December 2027 and May 2028', 'Internship Program Class of 2027',
+		'Benefits enrollment opens in May, with a college savings plan',
+	]) assert.deepEqual(educationLevelsIn(text), [], text);
 });
 
 test('reads MS in an address as Mississippi, not as a master’s degree', () => {
