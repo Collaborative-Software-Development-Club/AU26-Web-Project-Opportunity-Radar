@@ -71,8 +71,10 @@ Run a source with `npm run ingest -w @radar/ingestion -- <source> [options]`. Ev
 | postedAt | `posted_at` |
 | status | `closed` when `closed_at` is set, otherwise `active` |
 | compensation | `enrichment.salary_min`, `salary_max`, `salary_currency` and `salary_period` |
+| fields | `enrichment.category`, mapped to one seeded field (for example `software_engineering` → Computer Science, `healthcare` → Public Health) by `FREEHIRE_FIELD_CATEGORIES` in `src/pipeline/normalize.ts`; `other` and unmapped categories get no field |
+| educationLevels | degree words in `enrichment.requirements` and `description`: high school or GED → High School, associate or bachelor → Undergraduate, master or doctorate → Graduate. Every level a posting names counts, preferred degrees included; `enrichment.education_level` is not used |
 
-- **Dedup Strategy:** Freehire's `public_slug` as `external_id`. One run keeps the first hit for each slug across both queries. Freehire already merges postings within its own catalogue, but the same job can still come back under two company names. In the fetch below, "Bank of Montreal" and "BMO" each had a row with the same title, board and posting time, and so did "NielsenIQ" and "Data Impact by NielsenIQ". Nothing in Opportunity Radar compares rows across slugs or sources yet.
+- **Dedup Strategy:** Freehire's `public_slug` as `external_id`. One run keeps the first hit for each slug across both queries. Freehire already merges postings within its own catalogue, but the same job can still come back under two company names. In the fetch below, "Bank of Montreal" and "BMO" each had a row with the same title, board and posting time, and so did "NielsenIQ" and "Data Impact by NielsenIQ". The loader also runs the cross-board dedupe over the rows of every source. It links rows with the same normalized organization, title and locations to one visible row and hides the others (see "Duplicate listings" in `docs/data-model.md`). The match is exact, and the organization names in each pair above differ, so both rows of each pair stay listed.
 
 ### Application deadlines (checked 2026-11-28)
 
