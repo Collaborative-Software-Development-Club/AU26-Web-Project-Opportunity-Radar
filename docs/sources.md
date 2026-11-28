@@ -105,7 +105,7 @@ A deadline changes what users see. The loader marks an active Freehire row `expi
 
 - **Source name:** `ats-boards`
 
-- **Run:** `npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]`. With no option the run reads every board in the list. `--ats` and `--board` narrow the list for a test run. `--max-results` caps the student roles the whole run keeps, and the run requests no further board once it reaches the cap.
+- **Run:** `npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]`. With no option the run reads every board in the list. `--ats` and `--board` narrow the list for a test run. `--max-results` caps the student roles the whole run reads, before the United States filter, and the run requests no further board once it reaches the cap. In the summary line, `fetched` is that count of student roles, so `inserted` and `updated` together can be lower.
 
 - **URL:** the public job-board API of three applicant tracking systems (ATS). One request returns every published posting of one employer board, with the full description.
 
@@ -131,6 +131,11 @@ A deadline changes what users see. The loader marks an active Freehire row `expi
   - A level in the title does not drop a posting. The titles in the check and in 400 Freehire hits that pair a level with a new-grad word are entry roles: "Engineer II, Software - Perception - New Grad", "Software Engineer II New College Grad- Master's", "[2027] Senior Machine Learning Engineer - PhD Early Career".
   - Not matched: "Junior", "Graduate" on its own ("Graduate Deep Learning Researcher"), "Student Worker" and "Early-Mid Career".
 
+- **Country:** United States only. The loader takes a posting only when at least one of its normalized locations is in the United States (`inUnitedStates` in `src/pipeline/normalize.ts`), and the source has no option for other countries. A posting is left out when it has no location, when its locations are all in other countries, and when no location reads as a place: a city with no state or country ("Toronto", "Bucharest") or a list of such cities.
+  - "Remote" with no country is not taken as the United States. Lever gives a `country` for the primary location, so a Lever "Remote" follows that country. Ashby gives an address, so "Remote" follows `addressCountry`, and the location name is read only when the posting has no address. Greenhouse gives only names: "Remote US", "US-Remote" and "Remote in the US" are in the United States, "Remote Canada" is not, and "Remote" alone falls back to the offices and is left out when they name no place either.
+  - A two-letter code with no city before it is not read as a state. "CA-Remote" on a Greenhouse board is remote work in Canada.
+  - Known wrong reads: "Toronto, CA" reads as California and is kept, and a comma list that names the country only in one part ("San Francisco, Seattle, Remote in the US") is left out unless an office names the United States.
+
 - **Field Mapping** (`normalizeAtsPosting` in `src/pipeline/normalize.ts`):
 
 | Field | Greenhouse | Lever | Ashby |
@@ -141,7 +146,7 @@ A deadline changes what users see. The loader marks an active Freehire row `expi
 | postedAt | `first_published` | `createdAt` (milliseconds) | `publishedAt` |
 | deadline | `application_deadline` when set, otherwise the text | the text | the text |
 | organization | `company_name`, or the board list's employer when it is empty | the board list's employer | the board list's employer |
-| location | `location.name`, with the parts between `;` read one by one. When no part reads as a place, each `offices[].location` | each of `categories.allLocations`; `country` gives the country of the primary one | `address.postalAddress` and each `secondaryLocations[].address` |
+| location | `location.name`, with the parts between `;` read one by one. When no part reads as a place, each `offices[].location`, or the office's `name` when it has no location ("US", "Remote - USA") | each of `categories.allLocations`; `country` gives the country of the primary one | `address.postalAddress` and each `secondaryLocations[].address` |
 | workMode | `remote` when `location.name` has the word, otherwise `null` | `workplaceType` | `workplaceType` |
 | compensation | none in the list response | `salaryRange` | the `Salary` part of `compensation.summaryComponents`, or `scrapeableCompensationSalarySummary` as text only |
 
@@ -149,9 +154,9 @@ A deadline changes what users see. The loader marks an active Freehire row `expi
   - `description` holds the same 1,000-character preview as a Freehire row. The education levels are read from the title and the full text with the same rule (`educationLevelsIn`).
   - `deadline` from the text uses the Freehire rule (`deadlineIn`). The source drops a date that has already passed. The board still lists the posting, and an old posting that is reused each year says "apply by January 15" with no year.
   - `applicationUrl` is the posting page on the employer's own board. The source skips a posting whose URL is not http(s), or that has no id or title.
-  - `postedAt` can be years old. Lever gives the day the posting was created, and employers reuse a posting from one year to the next: 53 of the 162 Lever rows in the check below were more than a year old.
+  - `postedAt` can be years old. Lever gives the day the posting was created, and employers reuse a posting from one year to the next: 41 of the 145 Lever rows in the check below were more than a year old.
   - `organization` for Lever and Ashby is the employer name in the board list, because those APIs name no employer. The name was Simplify's `company_name` for that board and can be off: the Lever board `matchgroup` is listed as "Tinder". Greenhouse's `company_name` is the label the employer gave the board, for example "Akuna Capital On-Campus Interviews".
-  - `location` keeps the state only for the United States, as Freehire rows do. A place is read from "Austin, TX", "Austin, Texas, United States", "Paris, France", "Remote US" or "United States". A two-letter code or a name that is both a US state and a country reads as the state ("Atlanta, Georgia", "Gary, IN"), unless Lever's `country` says otherwise. A city with no state or country ("Toronto") and a list of cities in one string ("San Francisco, Seattle, New York") give no location, apart from the country that Lever names. "Boston, New York" would read as a city in New York state.
+  - `location` keeps the state only for the United States, as Freehire rows do. A place is read from "Austin, TX", "Austin, Texas, United States", "Paris, France", "Remote US", "Remote in the US" or "United States". A two-letter code or a name that is both a US state and a country reads as the state ("Atlanta, Georgia", "Gary, IN"), unless Lever's `country` says otherwise. A city with no state or country ("Toronto") and a list of cities in one string ("San Francisco, Seattle, New York") give no location, apart from the country that Lever names. "Boston, New York" would read as a city in New York state.
   - `compensation` needs an amount, a three-letter currency and a period of an hour, a day, a month or a year (Lever `per-hour-wage`, Ashby `1 HOUR`). The source stores the numbers as the employer entered them, and one Ashby posting in the check gave an hourly rate with a yearly period (`$35–$75/year`). Greenhouse gives `pay_input_ranges` only on the request for one posting, which this source does not send.
   - `fields` stays unset. The department and team are the employer's own labels ("5112 General University", "Delta", "R&D"), with no clear map to the seeded fields.
 
@@ -166,13 +171,19 @@ The fetcher and the normalizer ran over 15 board responses: the three saved samp
 | | Greenhouse (5 boards) | Lever (5 boards) | Ashby (5 boards) | All |
 | -------------- | -------------- | -------------- | -------------- | -------------- |
 | postings read | 3,691 | 1,537 | 1,170 | 6,398 |
-| student roles kept | 143 | 162 | 95 | 400 |
-| internship / new grad | 94 / 49 | 126 / 36 | 71 / 24 | 291 / 109 |
+| student roles | 143 | 197 | 94 | 434 |
+| left out: other country | 25 | 52 | 4 | 81 |
+| left out: no place read | 3 | 0 | 0 | 3 |
+| kept, in the United States | 115 | 145 | 90 | 350 |
+| internship / new grad | 82 / 33 | 107 / 38 | 66 / 24 | 255 / 95 |
 | deadline | 0 | 0 | 0 | 0 |
-| pay | 0 | 10 (6.2%) | 26 (27.4%) | 36 (9%) |
-| work mode | 0 | 162 (100%) | 78 (82.1%) | 240 (60%) |
-| at least one location | 137 (95.8%) | 162 (100%) | 95 (100%) | 394 (98.5%) |
-| a location in the United States | 113 (79%) | 134 (82.7%) | 91 (95.8%) | 338 (84.5%) |
-| education levels | 129 (90.2%) | 89 (54.9%) | 74 (77.9%) | 292 (73%) |
+| pay | 0 | 10 (6.9%) | 25 (27.8%) | 35 (10%) |
+| work mode | 0 | 145 (100%) | 73 (81.1%) | 218 (62.3%) |
+| a US location with a city and a state | 113 (98.3%) | 132 (91%) | 90 (100%) | 335 (95.7%) |
+| education levels | 103 (89.6%) | 91 (62.8%) | 71 (78.9%) | 265 (75.7%) |
 
-Every kept row had a title, a description, a posting URL, a posting date and an organization, and none failed to normalize. No posting set Greenhouse's `application_deadline`, and no text gave a deadline. The source has no country filter, so 62 of the 400 rows have no location in the United States.
+The rows from "internship / new grad" down count the 350 kept rows. Every kept row had a title, a description, a posting URL, a posting date and an organization, and none failed to normalize. No posting set Greenhouse's `application_deadline`, and no text gave a deadline.
+
+No student role had an empty location or a "Remote" with no country. The 3 with no place read were Stripe roles in Bucharest and Barcelona, whose offices are named "RO-Bucharest" and "ES-Barcelona". Across all 6,398 postings, 247 gave no place. None of them names a place in the United States except one "Toronto or Chicago". The 15 kept rows with no city and state are 13 Veeva rows written as "Massachusetts - Boston", which keep the country that Lever gives, and 2 Stripe rows that list cities under the office "US".
+
+The role check dropped 2 of the 400 rows that the first rule kept ("Program Manager, Intern Experience" and "Head of Early Career Recruiting") and added 36 with `entry level` in the title: 35 Veeva consulting roles and "Technical Recruiter (Entry Level)". Run over the titles of 400 Freehire hits, the same check keeps 393. It drops 4 staff jobs ("Internship Coordinator", "Internship Program Manager", "Early Career Recruiter", "Early Career Talent Advisor (Campus/University Recruiter)") and 3 titles with no student word ("Graduate Deep Learning Researcher - New York" and two "Early to Mid Career" roles). Freehire's own filter is unchanged.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { dedupeKey } from '../src/pipeline/dedupe';
-import { normalizeAtsPosting, normalizeFreehire } from '../src/pipeline/normalize';
+import { inUnitedStates, normalizeAtsPosting, normalizeFreehire } from '../src/pipeline/normalize';
 import { loadOpportunities, type OpportunityStore } from '../src/pipeline/persist';
 import {
 	ATS_BOARDS, atsBoardUrl, extractAtsBoards, studentKind, type AtsBoard, type AtsKind, type AtsPosting,
@@ -210,8 +210,8 @@ test('normalizes a Greenhouse posting: escaped HTML to text, offices as the loca
 	assert.deepEqual(normalize(stripe, greenhouse[1]!, 'new-grad').locations,
 		[{ city: 'Mexico City', stateRegion: null, country: 'Mexico', countryCode: 'MX' }]);
 	assert.deepEqual(normalize(stripe, greenhouse[1]!, 'new-grad').category, { slug: 'new-grad', name: 'New Grad' });
-	// A list of cities with no office address gives no location.
-	assert.deepEqual(normalize(stripe, greenhouse[2]!).locations, []);
+	// A list of cities gives no place, and its office has only the name "US".
+	assert.deepEqual(normalize(stripe, greenhouse[2]!).locations, [{ city: null, stateRegion: null, country: 'United States', countryCode: 'US' }]);
 });
 
 test('uses the Greenhouse company name, deadline and remote location when the posting has them', () => {
@@ -345,6 +345,51 @@ test('maps Ashby secondary locations, short state names and pay', () => {
 	assert.equal(summaryOnly.compensation, null);
 	assert.equal(summaryOnly.compensationText, '$8K - $10K');
 	assert.equal(normalize(skydio, { ...posting, workplaceType: null }).workMode, null);
+});
+
+test('keeps a posting only when one of its locations is in the United States', () => {
+	// The fixtures: New York, London, San Mateo, Mexico City, and a list of US cities under the office "US".
+	assert.equal(inUnitedStates(normalize(palantir, lever[0]!)), true);
+	assert.equal(inUnitedStates(normalize(palantir, lever[1]!, 'new-grad')), false);
+	assert.equal(inUnitedStates(normalize(skydio, ashby[0]!)), true);
+	assert.equal(inUnitedStates(normalize(stripe, greenhouse[1]!, 'new-grad')), false);
+	assert.equal(inUnitedStates(normalize(stripe, greenhouse[2]!)), true);
+
+	// Greenhouse has only names: the location, then the offices.
+	const named = (name: string, offices: { name: string; location: string | null }[] = []) =>
+		inUnitedStates(normalize(stripe, { ...greenhouse[0]!, location: { name }, offices }));
+	for (const name of ['Remote US', 'US-Remote', 'Remote in the US', 'Remote - USA', 'United States', 'Chicago, IL', 'Boston, MA; Toronto, ON', 'New York']) {
+		assert.equal(named(name), true, name);
+	}
+	for (const name of [
+		// Remote with no country, and no location at all.
+		'Remote', '', 'N/A',
+		// Another country, a city with no state or country, and a bare code that is Canada as often as California.
+		'Remote Canada', 'Dublin, Ireland', 'Toronto', 'Bucharest', 'CA-Remote', 'Toronto, ON',
+	]) assert.equal(named(name), false, name);
+	assert.equal(named('Remote', [{ name: 'Remote - USA', location: null }]), true);
+	assert.equal(named('Remote', [{ name: 'Costa Mesa, CA (OC-00)', location: 'Costa Mesa, California, United States' }]), true);
+	assert.equal(named('London', [{ name: 'Remote UK', location: null }]), false);
+	assert.equal(named('Dublin', [{ name: 'Ireland Locations', location: null }]), false);
+
+	// Lever gives the country of the primary location, so "Remote" follows it.
+	const lever1 = (location: string, country: unknown, allLocations = [location]) =>
+		inUnitedStates(normalize(palantir, { ...lever[0]!, country, categories: { commitment: 'Internship', location, allLocations } }));
+	assert.equal(lever1('Remote', 'US'), true);
+	assert.equal(lever1('Remote', 'CA'), false);
+	assert.equal(lever1('Remote', null), false);
+	assert.equal(lever1('Massachusetts - Boston', 'US'), true);
+	assert.equal(lever1('Hungary - Budapest', 'HU'), false);
+	assert.equal(lever1('London, United Kingdom', 'GB', ['London, United Kingdom', 'New York, NY']), true);
+
+	// Ashby gives an address, and the location name is read only when there is none.
+	const ashby1 = (location: string, postalAddress?: object) =>
+		inUnitedStates(normalize(skydio, { ...ashby[0]!, location, address: postalAddress && { postalAddress }, secondaryLocations: [] }));
+	assert.equal(ashby1('US Remote', { addressCountry: 'United States' }), true);
+	assert.equal(ashby1('Remote', { addressLocality: 'San Diego', addressRegion: 'CA', addressCountry: 'United States' }), true);
+	assert.equal(ashby1('Zurich, Switzerland', { addressLocality: 'Zurich', addressRegion: 'Zurich', addressCountry: 'Switzerland' }), false);
+	assert.equal(ashby1('Remote'), false);
+	assert.equal(ashby1('Remote US'), true);
 });
 
 test('rejects postings missing an id or a title, or with a non-http url', () => {

@@ -383,15 +383,18 @@ const countryCodeOf = (value: string): string | null => COUNTRY_CODES.get(value.
 const placeOf = (city: string, state: string | null, code: string): NormalizedLocation =>
 	({ city: city || null, stateRegion: code === 'US' ? state : null, country: countryNames.of(code) ?? code, countryCode: code });
 
-// One place from "Austin, TX", "Austin, Texas, United States", "Paris, France", "Remote US" or "United States".
+// One place from "Austin, TX", "Austin, Texas, United States", "Paris, France", "Remote US", "Remote in the US" or "United States".
 // `knownCode` is the country the ATS gives for this place; without one, a US state wins over a country of the same
-// name or code ("Atlanta, Georgia", "Gary, IN").
-// shortcut: two cities in one string ("Boston, New York") read as a city and its state, and a city with no state or country
-// ("Toronto") gives nothing; use a place-name list if postings need it.
+// name or code ("Atlanta, Georgia", "Gary, IN"). A two-letter code with no city before it is not read as a state:
+// "CA-Remote" is remote work in Canada.
+// shortcut: two cities in one string ("Boston, New York") read as a city and its state, "Toronto, CA" reads as California,
+// and a city with no state or country ("Toronto") gives nothing; use a place-name list if postings need it.
 function placeIn(text: string, knownCode = ''): NormalizedLocation | null {
-	const parts = text.replace(/\bremote\b/gi, '').split(/,| - /).map(part => part.replace(/^[\s(–-]+|[\s)–-]+$/g, '')).filter(Boolean);
-	let state = (knownCode || 'US') === 'US' ? usStateOf(parts.at(-1) ?? '') : null;
-	const named = state ? null : countryCodeOf(parts.at(-1) ?? '');
+	const parts = text.replace(/\bremote\b(?:\s+in(?:\s+the)?\b)?/gi, '').split(/,| - /).map(part => part.replace(/^[\s(–-]+|[\s)–-]+$/g, '')).filter(Boolean);
+	const last = parts.at(-1) ?? '';
+	const bareCode = !knownCode && parts.length === 1 && last.length === 2;
+	let state = (knownCode || 'US') === 'US' && !bareCode ? usStateOf(last) : null;
+	const named = state ? null : countryCodeOf(last);
 	if (state || named) parts.pop();
 	if (named === 'US' && (state = usStateOf(parts.at(-1) ?? ''))) parts.pop();
 	const code = named ?? (state ? 'US' : knownCode);
@@ -429,6 +432,7 @@ const ATS_PARTS: Record<AtsName, (posting: AtsPosting) => AtsParts> = {
 	greenhouse(posting) {
 		const place = textOf(recordOf(posting.location).name);
 		// The posting's own location comes first. The offices are the fallback, because they can list more places than the posting does.
+		// An office with no address is read from its name ("US", "Remote - USA").
 		const named = place.split(';').map(part => placeIn(part));
 		return {
 			url: posting.absolute_url,
@@ -438,7 +442,7 @@ const ATS_PARTS: Record<AtsName, (posting: AtsPosting) => AtsParts> = {
 			deadline: dateOf(posting.application_deadline),
 			// The name the employer gave the board, which can be a label such as "Akuna Capital On-Campus Interviews".
 			employer: posting.company_name,
-			locations: named.some(Boolean) ? named : listOf(posting.offices).map(office => placeIn(textOf(recordOf(office).location))),
+			locations: named.some(Boolean) ? named : listOf(posting.offices).map(office => placeIn(textOf(recordOf(office).location) || textOf(recordOf(office).name))),
 			// Greenhouse has no work mode key, and the list response has no pay.
 			workMode: /\bremote\b/i.test(place) ? 'remote' : null,
 			pay: payOf(),
@@ -492,6 +496,11 @@ const ATS_PARTS: Record<AtsName, (posting: AtsPosting) => AtsParts> = {
 		};
 	},
 };
+
+// The ATS boards are loaded for the United States only. A posting with no location that reads as a US place is left out:
+// "Remote" with no country, a city with no state ("Toronto"), and a posting with no location at all.
+export const inUnitedStates = (opportunity: NormalizedOpportunity): boolean =>
+	opportunity.locations?.some(place => place.countryCode === 'US') ?? false;
 
 export function normalizeAtsPosting({ board, kind, posting }: AtsRecord, now = new Date()): NormalizedOpportunity {
 	const id = typeof posting.id === 'number' ? String(posting.id) : textOf(posting.id);

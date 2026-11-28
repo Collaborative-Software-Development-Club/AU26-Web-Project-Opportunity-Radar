@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { grantsGovKeywords, requireDatabaseUrl } from './config/env';
 import { extractGrantsGov } from './pipeline/extract';
 import {
-	normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, type NormalizedOpportunity,
+	inUnitedStates, normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, type NormalizedOpportunity,
 } from './pipeline/normalize';
 import { dedupeStoredRows, loadOpportunities, unlinkDuplicate } from './pipeline/persist';
 import { ATS_BOARDS, ATS_BOARDS_SOURCE_NAME, extractAtsBoards } from './sources/ats-boards';
@@ -71,10 +71,11 @@ function parseGrantsGovArgs(args: string[]): GrantsGovOptions {
 }
 
 // Normalizes each record, loads the good ones, and prints one summary line; any failure sets a non-zero exit code.
+// A record that `normalize` answers with null is outside what the source loads, and is left out without a failure.
 async function normalizeAndLoad<Raw>(
 	sourceName: string,
 	records: Raw[],
-	normalize: (record: Raw) => NormalizedOpportunity,
+	normalize: (record: Raw) => NormalizedOpportunity | null,
 	describe: (record: Raw) => string,
 	failedBefore = 0,
 ): Promise<void> {
@@ -82,7 +83,8 @@ async function normalizeAndLoad<Raw>(
 	const normalized: NormalizedOpportunity[] = [];
 	for (const record of records) {
 		try {
-			normalized.push(normalize(record));
+			const opportunity = normalize(record);
+			if (opportunity) normalized.push(opportunity);
 		} catch (error) {
 			failed += 1;
 			console.error(`Skipped ${sourceName} opportunity ${describe(record)}: ${error instanceof Error ? error.message : 'normalization failed'}`);
@@ -151,7 +153,8 @@ async function runFreehire(args: string[]): Promise<void> {
 		record => (typeof record.job.public_slug === 'string' ? record.job.public_slug : 'unknown'), extraction.skipped);
 }
 
-// Reads every board in the list, or only those of one ATS or with one token. `failed` counts unreadable boards too.
+// Reads every board in the list, or only those of one ATS or with one token, and loads the roles in the United States.
+// `fetched` counts the student roles read before that filter, and `failed` counts unreadable boards too.
 async function runAtsBoards(args: string[]): Promise<void> {
 	let ats: string | undefined;
 	let token: string | undefined;
@@ -173,8 +176,10 @@ async function runAtsBoards(args: string[]): Promise<void> {
 		maxResults,
 		onBoardFailed: (board, error) => console.error(`Skipped the ${board.ats} board ${board.token}: ${error instanceof Error ? error.message : 'request failed'}`),
 	});
-	await normalizeAndLoad(ATS_BOARDS_SOURCE_NAME, extraction.records, record => normalizeAtsPosting(record),
-		record => `${record.board.ats}:${record.board.token}:${String(record.posting.id)}`, extraction.failedBoards);
+	await normalizeAndLoad(ATS_BOARDS_SOURCE_NAME, extraction.records, (record) => {
+		const opportunity = normalizeAtsPosting(record);
+		return inUnitedStates(opportunity) ? opportunity : null;
+	}, record => `${record.board.ats}:${record.board.token}:${String(record.posting.id)}`, extraction.failedBoards);
 }
 
 // Prints what the cleanup changes, and writes it only with --apply. --unlink makes one row visible and exempt from later runs.
