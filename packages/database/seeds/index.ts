@@ -11,7 +11,7 @@ if (!referenceOnly && process.env.NODE_ENV === 'production') {
 
 const categories = ['Internship', 'Scholarship', 'Research', 'Hackathon', 'Fellowship', 'Volunteer'];
 const fields = ['Computer Science', 'Engineering', 'Business', 'Data Science', 'Public Health'];
-const levels = ['High School', 'Undergraduate', 'Graduate'];
+const levels = ['High School', 'Associate', 'Bachelor', 'Master', 'PhD'];
 const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
 const statements: SQL[] = [];
 for (const name of categories) {
@@ -28,12 +28,12 @@ for (const [index, name] of levels.entries()) {
 const organizations = ['Demo Campus Lab', 'Demo Community Foundation', 'Demo Innovation Network'];
 const locationId = 'b2aaf0b1-42e3-4d76-9c50-916547fa4001';
 const fixtures = [
-  { key: 'software-internship', title: 'Software Engineering Internship', org: 2, category: 'Internship', field: 'Computer Science', level: 'Undergraduate', mode: 'remote', days: 45, amount: '25.00', period: 'hour', status: 'active' },
-  { key: 'student-scholarship', title: 'Student Access Scholarship', org: 1, category: 'Scholarship', field: 'Business', level: 'Undergraduate', mode: null, days: 60, amount: '2500.00', period: 'one-time', status: 'active' },
-  { key: 'research-assistant', title: 'Data Research Assistant', org: 0, category: 'Research', field: 'Data Science', level: 'Graduate', mode: 'hybrid', days: 30, amount: '20.00', period: 'hour', status: 'active' },
-  { key: 'campus-hackathon', title: 'Campus Innovation Hackathon', org: 2, category: 'Hackathon', field: 'Engineering', level: 'Undergraduate', mode: 'onsite', days: 14, amount: null, period: null, status: 'active' },
+  { key: 'software-internship', title: 'Software Engineering Internship', org: 2, category: 'Internship', field: 'Computer Science', level: 'Bachelor', mode: 'remote', days: 45, amount: '25.00', period: 'hour', status: 'active' },
+  { key: 'student-scholarship', title: 'Student Access Scholarship', org: 1, category: 'Scholarship', field: 'Business', level: 'Bachelor', mode: null, days: 60, amount: '2500.00', period: 'one-time', status: 'active' },
+  { key: 'research-assistant', title: 'Data Research Assistant', org: 0, category: 'Research', field: 'Data Science', level: 'Master', mode: 'hybrid', days: 30, amount: '20.00', period: 'hour', status: 'active' },
+  { key: 'campus-hackathon', title: 'Campus Innovation Hackathon', org: 2, category: 'Hackathon', field: 'Engineering', level: 'Bachelor', mode: 'onsite', days: 14, amount: null, period: null, status: 'active' },
   { key: 'community-volunteer', title: 'Community Health Volunteer', org: 1, category: 'Volunteer', field: 'Public Health', level: 'High School', mode: 'onsite', days: null, amount: null, period: null, status: 'active' },
-  { key: 'closed-fellowship', title: 'Past Research Fellowship', org: 0, category: 'Fellowship', field: 'Computer Science', level: 'Graduate', mode: 'remote', days: -14, amount: '1000.00', period: 'month', status: 'closed' },
+  { key: 'closed-fellowship', title: 'Past Research Fellowship', org: 0, category: 'Fellowship', field: 'Computer Science', level: 'Master', mode: 'remote', days: -14, amount: '1000.00', period: 'month', status: 'closed' },
 ];
 
 if (!referenceOnly) {
@@ -84,7 +84,7 @@ try {
   const queries = statements.map(statement => db.execute(statement));
   await db.batch([queries[0], ...queries.slice(1)]);
   console.log(referenceOnly
-    ? 'Reference seed complete: 6 categories, 5 fields, 3 education levels ensured.'
+    ? 'Reference seed complete: 6 categories, 5 fields, 5 education levels ensured.'
     : 'Seed complete: reference data, 3 demo organizations, 1 location, 6 demo opportunities and their relationships ensured.');
   console.log('Existing rows preserved. No users or bookmarks inserted.');
 } catch {

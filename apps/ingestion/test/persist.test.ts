@@ -118,6 +118,7 @@ test('loadOpportunities links a Freehire job to its organization, locations, fie
     ...noDedupe,
   };
 
+  // The text names two levels; the fixture's education_level (phd) adds the third.
   const job = { ...jobs[4]!, enrichment: { ...(jobs[4]!.enrichment as object), requirements: [{ text: 'Pursuing a BS or MS in Engineering' }] } };
   await loadOpportunities('freehire', [normalizeFreehire({ kind: 'internship', job })], store);
 
@@ -127,7 +128,7 @@ test('loadOpportunities links a Freehire job to its organization, locations, fie
     ['category', 'opp-1', 'internship'],
     ['locations', 'opp-1', [{ city: 'Needham', stateRegion: 'Massachusetts', country: 'United States', countryCode: 'US' }]],
     ['fields', 'opp-1', [{ slug: 'business', name: 'Business' }]],
-    ['education', 'opp-1', ['Undergraduate', 'Graduate']],
+    ['education', 'opp-1', ['Bachelor', 'Master', 'PhD']],
     ['pay', 'opp-1', {
       compensationType: 'pay', isPaid: true, minAmount: '26.00', maxAmount: '35.00', currency: 'USD', period: 'hour', rawText: '$26–$35/hour',
     }],

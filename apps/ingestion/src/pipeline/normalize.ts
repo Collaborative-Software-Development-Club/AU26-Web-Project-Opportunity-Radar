@@ -140,19 +140,27 @@ const FREEHIRE_FIELD_CATEGORIES: Record<string, string> = {
 const FREEHIRE_FIELDS = new Map(Object.entries(FREEHIRE_FIELD_CATEGORIES).flatMap(([name, categories]) =>
 	categories.split(' ').map(category => [category, { slug: name.toLowerCase().replaceAll(' ', '-'), name }] as const)));
 
-// Degree words per stored education level. Words match in any case; abbreviations only as written ("MS", not the "ms" of latency).
+// Degree words per stored education level: the degree an applicant is pursuing, or has just completed for a new-grad role.
+// Words match in any case; abbreviations only as written ("MS", not the "ms" of latency).
 // A degree named as preferred or a plus counts too: the levels list every degree a posting names, not only the required one.
+// Graduate study with no level named ("graduate student", "advanced degree") is in both Master and PhD.
 const DEGREE_PATTERNS: [level: string, words: RegExp, abbreviations: RegExp][] = [
 	['High School', /high school|secondary school diploma/i, /\bGED\b/],
-	['Undergraduate',
-		/associate['’]?s?\s+degree|associate of (arts|science|applied)|\b(two|2|four|4)-year degree|bachelor|undergraduate|baccalaureate|college (degree|student)|university student/i,
-		/\bA\.?A\.?S\.?\b|\bB\.?S\.?c?\b|\bB\.?A\.?\b(?=\s*(\/|or|in|degree|,))|\bBS(N|EE|ME)\b/],
-	['Graduate',
-		/\bmaster['’]?s\b|\bmasters?\s+(of|in|degree|program|student)|(?<!new )\bgraduate (degree|student|program|school)|advanced degree|doctora|medical school|law school|postdoc/i,
-		/\bM\.?S\.?c?\b(?!\s*(Office|Excel|Word|Teams|Project|SQL|Access|Outlook|PowerPoint|Dynamics|Azure))|\bMBA\b|\bMS[WN]\b|\bMPH\b|\bM\.?Eng\b|\bPh\.?\s?D|\bPHD\b|\bPsy\.?D|\bPharm\.?D|\bDNP\b|\bDPT\b|\bM\.D\.|\bMD\b(?=\s*(\/|degree|student|candidate))|\bD\.O\.|\bJ\.?D\.?\b(?=\s*(\/|or|degree|student|candidate))|\bDVM\b/],
+	['Associate', /associate['’]?s?\s+degree|associate of (arts|science|applied)|\b(two|2)-year degree/i, /\bA\.?A\.?S\.?\b|\bADN\b/],
+	['Bachelor',
+		/\b(four|4)-year degree|bachelor|undergraduate|baccalaureate|college (degree|student)|university student/i,
+		/\bB\.?S\.?c?\b|\bB\.?A\.?\b(?=\s*(\/|or|in|degree|,))|\bBS(N|EE|ME)\b/],
+	['Master',
+		/\bmaster['’]?s\b|\bmasters?\s+(of|in|degree|program|student)|(?<!new )\bgraduate (degree|student|program|school)|advanced degree/i,
+		// shortcut: "MS" after a capitalized word and a comma, or before a ZIP code, is read as Mississippi, so "Computer Science, MS" is missed; list the degree words allowed before the comma if postings write it that way.
+		/(?<![A-Z][a-z]+,\s*)\bM\.?S\.?c?\b(?!\s*(Office|Excel|Word|Teams|Project|SQL|Access|Outlook|PowerPoint|Dynamics|Azure)|\s+\d{5}\b)|\bMBA\b|\bMS[WN]\b|\bMPH\b|\bM\.?Eng\b/],
+	['PhD',
+		/doctora|medical school|law school|postdoc|(?<!new )\bgraduate (degree|student|program|school)|advanced degree/i,
+		/\bPh\.?\s?D|\bPHD\b|\bPsy\.?D|\bPharm\.?D|\bDNP\b|\bDPT\b|\bM\.D\.|\bMD\b(?=\s*(\/|degree|student|candidate))|\bD\.O\.|\bJ\.?D\.?\b(?=\s*(\/|or|degree|student|candidate))|\bDVM\b/],
 ];
 export const educationLevelsIn = (text: string): string[] =>
 	DEGREE_PATTERNS.filter(([, words, abbreviations]) => words.test(text) || abbreviations.test(text)).map(([level]) => level);
+const FREEHIRE_EDUCATION_LEVELS = new Map([['bachelor', 'Bachelor'], ['master', 'Master'], ['phd', 'PhD']]);
 
 const freehireText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const DESCRIPTION_PREVIEW_LENGTH = 1000;
@@ -246,12 +254,13 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 	const text = freehireText(job.description);
 	const description = text.length > DESCRIPTION_PREVIEW_LENGTH ? `${text.slice(0, DESCRIPTION_PREVIEW_LENGTH).replace(/\s+\S*$/, '')}…` : text;
 	const pay = freehireCompensation(job.enrichment);
-	const enrichment = (job.enrichment ?? {}) as { category?: unknown; requirements?: unknown };
+	const enrichment = (job.enrichment ?? {}) as { category?: unknown; education_level?: unknown; requirements?: unknown };
 	const field = FREEHIRE_FIELDS.get(freehireText(enrichment.category));
-	// The requirements list is read with the full text; enrichment.education_level is only the highest degree accepted, so it
-	// is not used.
 	const requirements = Array.isArray(enrichment.requirements)
 		? enrichment.requirements.map(item => freehireText((item as { text?: unknown } | null)?.text)) : [];
+	const named = educationLevelsIn([text, ...requirements].join('\n'));
+	// Freehire's education_level is the highest degree a posting accepts; it joins the levels the text names.
+	const accepted = FREEHIRE_EDUCATION_LEVELS.get(freehireText(enrichment.education_level));
 	const workMode = job.work_mode === 'remote' || job.work_mode === 'hybrid' || job.work_mode === 'onsite' ? job.work_mode : null;
 
 	return {
@@ -273,7 +282,7 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 		workMode,
 		locations: freehireLocations(job),
 		fields: field ? [field] : [],
-		educationLevels: educationLevelsIn([text, ...requirements].join('\n')),
+		educationLevels: accepted && !named.includes(accepted) ? [...named, accepted] : named,
 		compensation: pay.compensation,
 	};
 }

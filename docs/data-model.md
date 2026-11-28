@@ -12,7 +12,7 @@ migration commands.
 | categories / opportunity_categories | Many-to-many opportunity classification |
 | locations / opportunity_locations | Many-to-many geographic associations |
 | fields / opportunity_fields | Many-to-many academic/professional fields; Freehire ingestion maps `enrichment.category` to one seeded field (`healthcare` → Public Health) and replaces the links each run, with none for `other` or unmapped values |
-| education_levels / opportunity_education_levels | Many-to-many education eligibility; no education slug. Freehire ingestion links every level its requirements list and description name (high school/GED → High School, associate/bachelor → Undergraduate, master/doctorate → Graduate), preferred degrees included, and replaces the links each run; `enrichment.education_level` is not used |
+| education_levels / opportunity_education_levels | Many-to-many education eligibility; no education slug. The levels are High School, Associate, Bachelor, Master and PhD (see "Education levels" below). Freehire ingestion links every level the posting text names, preferred degrees included, and the level of `enrichment.education_level`, and replaces the links each run |
 | saved_opportunities | User bookmarks; composite user/opportunity primary key |
 | user_categories / user_locations / user_fields / user_education_levels | Many-to-many user preferences against the same lookup tables |
 
@@ -25,6 +25,25 @@ Compensation is stored only in its own table. Unknown values stay nullable.
 
 Drizzle relations are defined in `src/schema/relations.ts`. `updated_at` has an
 insert default only; updates must set it explicitly. Repeatable seeds live in `packages/database/seeds/index.ts`; see README for development fixtures and reference-only mode.
+
+## Education levels
+
+`education_levels` holds High School, Associate, Bachelor, Master and PhD, with
+`sort_order` 1 to 5. On an opportunity, a level is the degree an applicant is pursuing, or
+has just completed for a new-grad role. PhD also stands for the professional doctorates
+such as MD, JD, PharmD and DPT. The recommended sort matches a user's levels against the
+levels of each opportunity, so a user's level is the degree that user is pursuing.
+
+Before migration `0005` the levels were High School, Undergraduate and Graduate. The
+migration renames Undergraduate to Bachelor and Graduate to Master, so both rows keep
+their ids and links. It adds Associate and PhD, and every opportunity and user linked to
+the old Graduate also gets PhD. On a database without the old names the migration changes
+nothing, and the seed creates the five rows.
+
+Apply `0005` before the seed or an ingestion run from this code reaches a database that
+holds the old names. If one of them creates Bachelor or Master first, the migration stops
+on the unique name and rolls back. A seed from before the migration would insert
+Undergraduate and Graduate again.
 
 ## Duplicate listings
 

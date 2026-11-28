@@ -104,7 +104,7 @@ test('stores a preview of a long description and matches education levels on the
 
 	assert.ok(stored.length <= 1001 && stored.endsWith('…'));
 	assert.ok(description.startsWith(stored.slice(0, -1)));
-	assert.deepEqual(opportunity.educationLevels, ['Graduate']);
+	assert.deepEqual(opportunity.educationLevels, ['PhD']);
 });
 
 test('files new-grad hits under their own category and marks closed postings', () => {
@@ -179,25 +179,47 @@ test('maps the job category to a seeded field, and other or missing categories t
 });
 
 test('finds every degree level a posting names', () => {
-	const both = ['Undergraduate', 'Graduate'];
-	assert.deepEqual(educationLevelsIn('Currently pursuing a BS, MS, or PhD in Robotics or a related field.'), both);
-	assert.deepEqual(educationLevelsIn("Working towards a Bachelor's or Master’s degree in Electrical Engineering"), both);
-	assert.deepEqual(educationLevelsIn('Possess or pursuing a PhD in Computer Science, Applied Math or Physics'), ['Graduate']);
+	assert.deepEqual(educationLevelsIn('Currently pursuing a BS, MS, or PhD in Robotics or a related field.'), ['Bachelor', 'Master', 'PhD']);
+	assert.deepEqual(educationLevelsIn("Working towards a Bachelor's or Master’s degree in Electrical Engineering"), ['Bachelor', 'Master']);
+	assert.deepEqual(educationLevelsIn('Possess or pursuing a PhD in Computer Science, Applied Math or Physics'), ['PhD']);
+	assert.deepEqual(educationLevelsIn('Graduate of an accredited Doctor of Physical Therapy (DPT) program.'), ['PhD']);
 	assert.deepEqual(educationLevelsIn('High school diploma or GED.'), ['High School']);
-	assert.deepEqual(educationLevelsIn('Associate’s degree in a related discipline is preferred.'), ['Undergraduate']);
-	assert.deepEqual(educationLevelsIn('Current undergraduate students only'), ['Undergraduate']);
+	assert.deepEqual(educationLevelsIn('Associate’s degree in a related discipline is preferred.'), ['Associate']);
+	assert.deepEqual(educationLevelsIn('Graduate of an accredited ADN or BSN nursing program'), ['Associate', 'Bachelor']);
+	assert.deepEqual(educationLevelsIn('Current undergraduate students only'), ['Bachelor']);
+	assert.deepEqual(educationLevelsIn('Open to college students'), ['Bachelor']);
+	// Graduate study with no level named counts for both.
+	assert.deepEqual(educationLevelsIn('Open to rising seniors and graduate students.'), ['Master', 'PhD']);
+	assert.deepEqual(educationLevelsIn('Advanced degree in engineering preferred'), ['Master', 'PhD']);
 	// Look-alikes that are not degrees.
 	assert.deepEqual(educationLevelsIn('Proficient in MS Office and MS Excel'), []);
 	assert.deepEqual(educationLevelsIn('Keep p99 latency under 10 ms. Office in Baltimore, MD, USA. Join our New Graduate Program.'), []);
 	assert.deepEqual(educationLevelsIn('Strong communication skills and a passion for learning'), []);
 });
 
-test('reads education levels from the requirements and description, not enrichment.education_level', () => {
+test('reads MS in an address as Mississippi, not as a master’s degree', () => {
+	assert.deepEqual(educationLevelsIn('Our office: 100 Main St, Jackson, MS 39201'), []);
+	assert.deepEqual(educationLevelsIn('Roles in Jackson, MS, and Gulfport, MS * Houston, TX'), []);
+	assert.deepEqual(educationLevelsIn('BS, MS, or PhD'), ['Bachelor', 'Master', 'PhD']);
+	assert.deepEqual(educationLevelsIn('Pursuing a BS/MS or an M.S. in Physics'), ['Bachelor', 'Master']);
+});
+
+test('stores the levels the text names together with Freehire’s education_level', () => {
 	const job = jobs[4]!;
-	const withRequirements = (requirements: unknown) => normalizeFreehire({
-		kind: 'internship', job: { ...job, enrichment: { ...(job.enrichment as object), education_level: 'phd', requirements } },
+	const levels = (education_level: unknown, requirements?: unknown) => normalizeFreehire({
+		kind: 'internship', job: { ...job, enrichment: { ...(job.enrichment as object), education_level, requirements } },
 	}).educationLevels;
-	assert.deepEqual(withRequirements([{ text: "Pursuing a Bachelor's degree in Business", priority: 'required' }, null]), ['Undergraduate']);
-	assert.deepEqual(withRequirements(undefined), []);
-	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, description: 'MBA candidates welcome' } }).educationLevels, ['Graduate']);
+	const bachelor = [{ text: "Pursuing a Bachelor's degree in Business", priority: 'required' }, null];
+	// Text only.
+	assert.deepEqual(levels(undefined, bachelor), ['Bachelor']);
+	assert.deepEqual(levels('none', bachelor), ['Bachelor']);
+	// Value only.
+	assert.deepEqual(levels('master'), ['Master']);
+	// Both.
+	assert.deepEqual(levels('phd', bachelor), ['Bachelor', 'PhD']);
+	assert.deepEqual(levels('bachelor', bachelor), ['Bachelor']);
+	// Neither, or a value Freehire does not document.
+	assert.deepEqual(levels(undefined), []);
+	assert.deepEqual(levels('constructor'), []);
+	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, enrichment: undefined, description: 'MBA candidates welcome' } }).educationLevels, ['Master']);
 });

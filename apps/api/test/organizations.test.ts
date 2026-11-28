@@ -28,7 +28,7 @@ const opportunity: OrganizationDetail['opportunities'][number] = {
   status: 'active', createdAt: NOW, updatedAt: NOW, compensation: null,
   categories: [{ id: 5, name: 'Fellowship', slug: 'fellowship' }],
   fields: [{ id: 1, name: 'Computer Science', slug: 'computer-science' }],
-  educationLevels: [{ id: 3, name: 'Graduate', sortOrder: 3 }],
+  educationLevels: [{ id: 3, name: 'Master', sortOrder: 3 }],
   locations: [{ id: '44444444-4444-4444-8444-444444444444', city: 'Columbus', stateRegion: 'Ohio', country: 'United States', countryCode: 'US', latitude: null, longitude: null }],
 };
 

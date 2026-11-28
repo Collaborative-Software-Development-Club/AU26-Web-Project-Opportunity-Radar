@@ -42,7 +42,7 @@ const COLUMBUS_GA = {
 const LOCATIONS = { [COLUMBUS.id]: COLUMBUS, [BERLIN.id]: BERLIN, [COLUMBUS_GA.id]: COLUMBUS_GA };
 const FIELDS = { 1: { id: 1, name: 'Computer Science', slug: 'computer-science' }, 2: { id: 2, name: 'Business', slug: 'business' } };
 const CATEGORIES = { 1: { id: 1, name: 'Internship', slug: 'internship' }, 2: { id: 2, name: 'Scholarship', slug: 'scholarship' } };
-const LEVELS = { 1: { id: 1, name: 'Undergraduate', sortOrder: 2 }, 2: { id: 2, name: 'High School', sortOrder: 1 } };
+const LEVELS = { 1: { id: 1, name: 'Bachelor', sortOrder: 2 }, 2: { id: 2, name: 'High School', sortOrder: 1 } };
 
 type Stored = { base: OpportunityRow; compensation: CompensationWrite | null; relations: Required<RelationIdsWrite> };
 const NONE: Required<RelationIdsWrite> = { locationIds: [], educationLevelIds: [], fieldIds: [], categoryIds: [] };
@@ -219,7 +219,7 @@ test('detail aggregates the organization and every relation in a stable order', 
     websiteUrl: 'https://example.invalid', logoUrl: null,
   });
   assert.deepEqual(body.locations, [BERLIN, COLUMBUS]);
-  assert.deepEqual(body.educationLevels.map(level => level.name), ['High School', 'Undergraduate']);
+  assert.deepEqual(body.educationLevels.map(level => level.name), ['High School', 'Bachelor']);
   assert.deepEqual(body.fields.map(field => field.slug), ['business', 'computer-science']);
   assert.deepEqual(body.categories.map(category => category.slug), ['internship', 'scholarship']);
 });
