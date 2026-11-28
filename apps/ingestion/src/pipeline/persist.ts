@@ -1,4 +1,9 @@
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
+import {
+	dedupeKey, locationKey, organizationKey, planDuplicateLinks, titleKey,
+	type DedupeInput, type DedupeRow, type DuplicateLinkChange,
+} from './dedupe';
 import type { NormalizedCompensation, NormalizedLocation, NormalizedOpportunity, NormalizedOrganization } from './normalize';
 
 export type LoadCounts = { inserted: number; updated: number; failed: number };
@@ -6,34 +11,53 @@ export type LoadCounts = { inserted: number; updated: number; failed: number };
 export type CompensationWrite = Partial<NormalizedCompensation> & { rawText: string | null };
 
 export type OpportunityStore = {
-	ensureOrganization(organization: NormalizedOrganization): Promise<string>;
-	upsert(opportunity: NormalizedOpportunity, now: Date, organizationId?: string): Promise<{ id: string; inserted: boolean }>;
+	// Returns the stored name too: the dedupe key uses it, so the loader and the dedupe command compute the same key.
+	ensureOrganization(organization: NormalizedOrganization): Promise<{ id: string; name: string }>;
+	upsert(opportunity: NormalizedOpportunity, now: Date, organizationId: string | undefined, dedupeKey: string | null): Promise<{ id: string; inserted: boolean }>;
 	attachCategory(opportunityId: string, category: NormalizedOpportunity['category']): Promise<void>;
 	replaceLocations(opportunityId: string, locations: NormalizedLocation[]): Promise<void>;
 	setCompensation(opportunityId: string, compensation: CompensationWrite, now: Date): Promise<void>;
 	expireOverdue(sourceName: string, now: Date): Promise<number>;
+	// Every row that has a dedupe key or a link.
+	listDedupeRows(): Promise<DedupeRow[]>;
+	applyDuplicateLinks(changes: DuplicateLinkChange[]): Promise<void>;
 };
 
-async function createDatabaseStore(): Promise<OpportunityStore> {
+// A row with the stored parts of its key. Only the dedupe command reads these.
+export type StoredDedupeRow = DedupeRow & Required<DedupeInput>;
+
+export type DedupeStore = Pick<OpportunityStore, 'applyDuplicateLinks'> & {
+	listStoredRows(): Promise<StoredDedupeRow[]>;
+	setDedupeKeys(changes: { id: string; dedupeKey: string | null }[]): Promise<void>;
+	// False when no row has the id.
+	exemptFromDedupe(id: string): Promise<boolean>;
+};
+
+async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 	const {
 		db, categories, locations, opportunityCategories, opportunityCompensation, opportunityLocations, opportunities, organizations,
 	} = await import('@radar/database');
+	// shortcut: one statement per row in a single transaction, fine for a few thousand rows; split it if Neon rejects the request size.
+	const batch = async (statements: BatchItem<'pg'>[]) => {
+		if (statements.length) await db.batch(statements as [BatchItem<'pg'>, ...BatchItem<'pg'>[]]);
+	};
 	return {
 		async ensureOrganization({ name, slug }) {
-			const findId = async () => (await db.select({ id: organizations.id }).from(organizations)
-				.where(eq(organizations.slug, slug)).limit(1))[0]?.id;
-			const id = await findId()
+			const columns = { id: organizations.id, name: organizations.name };
+			const find = async () => (await db.select(columns).from(organizations)
+				.where(eq(organizations.slug, slug)).limit(1))[0];
+			const row = await find()
 				?? (await db.insert(organizations).values({ name, slug }).onConflictDoNothing({ target: organizations.slug })
-					.returning({ id: organizations.id }))[0]?.id
-				?? await findId();
-			if (!id) throw new Error(`Could not ensure the ${slug} organization row.`);
-			return id;
+					.returning(columns))[0]
+				?? await find();
+			if (!row) throw new Error(`Could not ensure the ${slug} organization row.`);
+			return row;
 		},
 
 		async upsert({
 			category: _category, compensationText: _compensationText, organization: _organization, locations: _locations,
 			compensation: _compensation, ...opportunity
-		}, now, organizationId) {
+		}, now, organizationId, key) {
 			const existing = await db.select({ id: opportunities.id }).from(opportunities)
 				.where(and(
 					eq(opportunities.sourceName, opportunity.sourceName),
@@ -43,6 +67,7 @@ async function createDatabaseStore(): Promise<OpportunityStore> {
 			const [row] = await db.insert(opportunities).values({
 				...opportunity,
 				organizationId,
+				dedupeKey: key,
 				firstSeenAt: now,
 				lastVerifiedAt: now,
 				updatedAt: now,
@@ -60,6 +85,7 @@ async function createDatabaseStore(): Promise<OpportunityStore> {
 					sourceType: opportunity.sourceType,
 					postedAt: opportunity.postedAt,
 					status: opportunity.status,
+					dedupeKey: key,
 					// Only sources that supply these overwrite them; undefined keeps what is stored.
 					...(organizationId === undefined ? {} : { organizationId }),
 					...(opportunity.workMode === undefined ? {} : { workMode: opportunity.workMode }),
@@ -123,10 +149,53 @@ async function createDatabaseStore(): Promise<OpportunityStore> {
 				)).returning({ id: opportunities.id });
 			return rows.length;
 		},
+
+		async listDedupeRows() {
+			const rows = await db.select({
+				id: opportunities.id, dedupeKey: opportunities.dedupeKey, applicationUrl: opportunities.applicationUrl,
+				status: opportunities.status, firstSeenAt: opportunities.firstSeenAt,
+				duplicateOfId: opportunities.duplicateOfId, dedupeExempt: opportunities.dedupeExempt,
+			}).from(opportunities).where(or(isNotNull(opportunities.dedupeKey), isNotNull(opportunities.duplicateOfId)));
+			return rows as DedupeRow[];
+		},
+
+		async applyDuplicateLinks(changes) {
+			await batch(changes.map(({ id, duplicateOfId }) =>
+				db.update(opportunities).set({ duplicateOfId, updatedAt: new Date() }).where(eq(opportunities.id, id))));
+		},
+
+		async listStoredRows() {
+			const rows = await db.query.opportunities.findMany({
+				columns: {
+					id: true, title: true, dedupeKey: true, applicationUrl: true, status: true, firstSeenAt: true,
+					duplicateOfId: true, dedupeExempt: true,
+				},
+				with: { organization: { columns: { name: true } }, locations: { with: { location: true } } },
+			});
+			return rows.map(({ locations: links, ...row }) => ({ ...row, locations: links.map(link => link.location) })) as StoredDedupeRow[];
+		},
+
+		async setDedupeKeys(changes) {
+			// The key is not part of the posting, so updated_at stays as it is.
+			await batch(changes.map(({ id, dedupeKey: key }) =>
+				db.update(opportunities).set({ dedupeKey: key }).where(eq(opportunities.id, id))));
+		},
+
+		async exemptFromDedupe(id) {
+			const updatedAt = new Date();
+			const [exempted] = await db.batch([
+				db.update(opportunities).set({ duplicateOfId: null, dedupeExempt: true, updatedAt })
+					.where(eq(opportunities.id, id)).returning({ id: opportunities.id }),
+				// Rows hidden behind this one show again; the next run links them to each other.
+				db.update(opportunities).set({ duplicateOfId: null, updatedAt }).where(eq(opportunities.duplicateOfId, id)),
+			]);
+			return exempted.length > 0;
+		},
 	};
 }
 
-// Shared by every source: upsert on (sourceName, externalId), link organization/category/locations, keep pay, expire overdue rows.
+// Shared by every source: upsert on (sourceName, externalId), link organization/category/locations, keep pay, expire overdue rows,
+// then link cross-board duplicates.
 export async function loadOpportunities(
 	sourceName: string,
 	records: NormalizedOpportunity[],
@@ -139,8 +208,9 @@ export async function loadOpportunities(
 
 	for (const record of records) {
 		try {
-			const organizationId = record.organization ? await persistence.ensureOrganization(record.organization) : undefined;
-			const result = await persistence.upsert(record, now, organizationId);
+			const organization = record.organization ? await persistence.ensureOrganization(record.organization) : undefined;
+			const key = dedupeKey({ title: record.title, organization, locations: record.locations });
+			const result = await persistence.upsert(record, now, organization?.id, key);
 			await persistence.attachCategory(result.id, record.category);
 			if (record.locations) await persistence.replaceLocations(result.id, record.locations);
 			if (record.compensation || record.compensationText) {
@@ -161,5 +231,64 @@ export async function loadOpportunities(
 		onFailure?.(null, error);
 	}
 
+	try {
+		// Every keyed row is planned, not only this source's: the duplicate of a row sits on another board.
+		const { changes } = planDuplicateLinks(await persistence.listDedupeRows());
+		await persistence.applyDuplicateLinks(changes);
+		counts.updated += changes.length;
+	} catch (error) {
+		counts.failed += 1;
+		onFailure?.(null, error);
+	}
+
 	return counts;
+}
+
+const describe = (row: StoredDedupeRow) => ({
+	id: row.id, title: row.title, organization: row.organization?.name ?? null, applicationUrl: row.applicationUrl,
+});
+
+// The repeatable cleanup behind the dedupe command: recomputes every key and link from the stored rows.
+// It writes only when apply is true, and the report is the same either way.
+export async function dedupeStoredRows(apply: boolean, store?: DedupeStore) {
+	const persistence = store ?? await createDatabaseStore();
+	const stored = await persistence.listStoredRows();
+	const rows = stored.map(row => ({ ...row, dedupeKey: dedupeKey(row) }));
+	const byId = new Map(rows.map(row => [row.id, row]));
+	const keys = rows.filter((row, index) => row.dedupeKey !== stored[index]!.dedupeKey)
+		.map(row => ({ id: row.id, dedupeKey: row.dedupeKey }));
+	const { changes, ambiguous } = planDuplicateLinks(rows);
+
+	// Near-misses: equal title and locations under different organization keys. A person reads them to find a missing alias.
+	const jobs = new Map<string, { title: string; organizations: Map<string, string> }>();
+	for (const row of rows) {
+		if (!row.dedupeKey || !row.organization) continue;
+		const job = JSON.stringify([titleKey(row.title), locationKey(row.locations)]);
+		const entry = jobs.get(job) ?? { title: row.title, organizations: new Map<string, string>() };
+		jobs.set(job, entry);
+		entry.organizations.set(organizationKey(row.organization.name), row.organization.name);
+	}
+
+	if (apply) {
+		await persistence.setDedupeKeys(keys);
+		await persistence.applyDuplicateLinks(changes);
+	}
+
+	return {
+		applied: apply,
+		rows: rows.length,
+		keysChanged: keys.length,
+		linked: changes.filter(change => change.duplicateOfId !== null)
+			.map(change => ({ ...describe(byId.get(change.id)!), duplicateOf: describe(byId.get(change.duplicateOfId!)!) })),
+		unlinked: changes.filter(change => change.duplicateOfId === null).map(change => describe(byId.get(change.id)!)),
+		ambiguous: ambiguous.map(group => group.ids.map(id => describe(byId.get(id)!))),
+		nearMisses: [...jobs.values()].filter(job => job.organizations.size > 1)
+			.map(job => ({ title: job.title, organizations: [...job.organizations.values()] })),
+	};
+}
+
+// Undoes one wrong match: the row becomes visible and later runs leave it alone.
+export async function unlinkDuplicate(id: string, store?: DedupeStore): Promise<void> {
+	const persistence = store ?? await createDatabaseStore();
+	if (!await persistence.exemptFromDedupe(id)) throw new Error(`No opportunity has the id ${id}.`);
 }

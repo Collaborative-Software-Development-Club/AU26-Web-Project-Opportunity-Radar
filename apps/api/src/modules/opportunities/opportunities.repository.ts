@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import {
-  and, asc, count, eq, exists, ilike, inArray, or, sql, type AnyColumn, type SQL,
+  and, asc, count, eq, exists, ilike, inArray, isNull, or, sql, type AnyColumn, type SQL,
 } from 'drizzle-orm';
 import {
   categories, db, locations, opportunities, opportunityCategories,
@@ -130,7 +130,8 @@ function filtersFor(
   { status, organizationId, sourceName, q, category, location, workMode, includeExpired }: ListOpportunitiesQuery,
 ): SQL | undefined {
   // and() drops undefined entries, so an or() that collapses cannot widen the result set.
-  const filters: (SQL | undefined)[] = [];
+  // A row linked to its visible duplicate never appears in a list; it still opens by id.
+  const filters: (SQL | undefined)[] = [isNull(opportunities.duplicateOfId)];
   // Asking for expired rows by status implies wanting passed deadlines.
   if (!includeExpired && status !== 'expired') filters.push(unexpiredFilter());
   if (status) filters.push(eq(opportunities.status, status));
@@ -144,7 +145,7 @@ function filtersFor(
   }
   if (category) filters.push(categoryFilter(category));
   if (location) filters.push(locationFilter(location));
-  return filters.length ? and(...filters) : undefined;
+  return and(...filters);
 }
 
 async function findById(id: string): Promise<OpportunityView | null> {

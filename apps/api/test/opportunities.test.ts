@@ -50,6 +50,7 @@ const ROW_DEFAULTS = {
   organizationId: null, summary: null, description: null, applicationDeadline: null,
   workMode: null, workAuthorization: null, externalId: null, sourceType: null, sourceName: null,
   postedAt: null, firstSeenAt: NOW, lastVerifiedAt: null, status: 'active', createdAt: NOW, updatedAt: NOW,
+  dedupeKey: null, duplicateOfId: null, dedupeExempt: false,
 };
 const rows = new Map<string, Stored>();
 
@@ -120,8 +121,10 @@ app.use('/api/opportunities', createOpportunitiesRouter({
       const term = query.q?.toLowerCase();
       const place = query.location?.toLowerCase();
       const matches = [...rows.values()].filter(({ base, relations }) =>
+        // Stands in for the SQL "duplicate_of_id is null" predicate.
+        base.duplicateOfId === null
         // Stands in for the SQL "deadline is null or deadline >= now()" predicate.
-        (query.includeExpired || query.status === 'expired' || base.applicationDeadline === null || base.applicationDeadline >= new Date())
+        && (query.includeExpired || query.status === 'expired' || base.applicationDeadline === null || base.applicationDeadline >= new Date())
         && (!query.status || base.status === query.status)
         && (!query.organizationId || base.organizationId === query.organizationId)
         && (!query.sourceName || base.sourceName === query.sourceName)
@@ -512,6 +515,18 @@ test('status=expired lists rows past their deadline without includeExpired', asy
 
   const expired = await listing(`sourceName=${sourceName}&status=expired`);
   assert.deepEqual(expired.data.map(row => row.title), ['Marked expired']);
+});
+
+test('a row linked to its visible duplicate is left out of the list and still opens by id', async () => {
+  const sourceName = `duplicate-${randomUUID()}`;
+  const visible = storeFor(sourceName, { title: 'Listed on board one' });
+  const hidden = storeFor(sourceName, { title: 'Listed on board two' });
+  rows.get(hidden)!.base.duplicateOfId = visible;
+
+  const listed = await listing(`sourceName=${sourceName}&includeExpired=true`);
+  assert.deepEqual(listed.data.map(row => row.id), [visible]);
+  assert.equal(listed.pagination.total, 1);
+  assert.equal((await detail(hidden)).title, 'Listed on board two');
 });
 
 test('the route rejects an invalid sort or includeExpired with a 400', async () => {

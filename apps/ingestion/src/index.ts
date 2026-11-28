@@ -2,14 +2,15 @@ import { fileURLToPath } from 'node:url';
 import { grantsGovKeywords, requireDatabaseUrl } from './config/env';
 import { extractGrantsGov } from './pipeline/extract';
 import { normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, type NormalizedOpportunity } from './pipeline/normalize';
-import { loadOpportunities } from './pipeline/persist';
+import { dedupeStoredRows, loadOpportunities, unlinkDuplicate } from './pipeline/persist';
 import { extractFreehire, FREEHIRE_SOURCE_NAME } from './sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME } from './sources/grants-gov';
 import { Scholarships360Scraper } from './sources/static-scrapers';
 
 const USAGE = 'Usage: npm run ingest -w @radar/ingestion -- grants-gov [--keywords=health,education | --no-keyword] [--rows=100] [--max-results=10]\n'
 	+ '       npm run ingest -w @radar/ingestion -- scholarships360\n'
-	+ '       npm run ingest -w @radar/ingestion -- freehire [--posted-within-days=7] [--max-results=N per query]';
+	+ '       npm run ingest -w @radar/ingestion -- freehire [--posted-within-days=7] [--max-results=N per query]\n'
+	+ '       npm run ingest -w @radar/ingestion -- dedupe [--apply | --unlink=<opportunity id>]';
 
 type GrantsGovOptions = { keywords?: string; rows: number; maxResults?: number; noKeyword: boolean };
 
@@ -18,6 +19,7 @@ const JOBS: Record<string, (args: string[]) => Promise<void>> = {
 	[GRANTS_GOV_SOURCE_NAME]: runGrantsGov,
 	scholarships360: runScholarships360,
 	[FREEHIRE_SOURCE_NAME]: runFreehire,
+	dedupe: runDedupe,
 };
 
 export async function runIngestion(argv = process.argv.slice(2)): Promise<void> {
@@ -85,7 +87,7 @@ async function normalizeAndLoad<Raw>(
 	const loaded = await loadOpportunities(sourceName, normalized, undefined, new Date(), (record, error) => {
 		const message = error instanceof Error ? error.message : 'database write failed';
 		if (record) console.error(`Failed to load ${sourceName} opportunity ${record.externalId}: ${message}`);
-		else console.error(`Failed to expire overdue ${sourceName} opportunities: ${message}`);
+		else console.error(`Failed to expire overdue rows or link duplicates after loading ${sourceName}: ${message}`);
 	});
 	failed += loaded.failed;
 
@@ -142,4 +144,17 @@ async function runFreehire(args: string[]): Promise<void> {
 	});
 	await normalizeAndLoad(FREEHIRE_SOURCE_NAME, extraction.records, record => normalizeFreehire(record),
 		record => (typeof record.job.public_slug === 'string' ? record.job.public_slug : 'unknown'), extraction.skipped);
+}
+
+// Prints what the cleanup changes, and writes it only with --apply. --unlink makes one row visible and exempt from later runs.
+async function runDedupe(args: string[]): Promise<void> {
+	const [arg, ...rest] = args;
+	if (rest.length) throw new Error(USAGE);
+	if (arg?.startsWith('--unlink=')) {
+		const id = arg.slice('--unlink='.length);
+		await unlinkDuplicate(id);
+		return console.log(JSON.stringify({ unlinked: id }));
+	}
+	if (arg !== undefined && arg !== '--apply') throw new Error(USAGE);
+	console.log(JSON.stringify(await dedupeStoredRows(arg === '--apply'), null, 2));
 }
