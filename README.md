@@ -283,7 +283,7 @@ Production migrations require a separate deployment decision.
 
 After migrating, run `npm run db:seed` against your intended development `DATABASE_URL`.
 It loads the root `.env`, preserving shell environment overrides, and inserts 6 categories,
-5 fields, 3 education levels, 3 demo organizations, 1 Columbus location and 6 fictional
+15 fields, 5 education levels, 3 demo organizations, 1 Columbus location and 6 fictional
 opportunities with category/field/education links, 3 location links and 5 compensation rows.
 Fixtures cover remote/hybrid/onsite work, paid/unpaid/unknown compensation, future/past/no
 deadline, and active/closed status. Titles use `[DEMO]`, slugs use `demo-`, source name is
