@@ -3,6 +3,7 @@ import { ATS_BOARDS_SOURCE_NAME, atsBoardPrefix, type AtsName, type AtsPosting, 
 import { FREEHIRE_SOURCE_NAME, type FreehireRecord } from '../sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME, type GrantsGovSearchHit } from '../sources/grants-gov';
 import type { RawOpportunity } from '../sources/types';
+import { USAJOBS_SOURCE_NAME, type UsajobsRecord } from '../sources/usajobs';
 
 export type NormalizedOrganization = { name: string; slug: string };
 export type NormalizedField = { slug: string; name: string };
@@ -541,5 +542,88 @@ export function normalizeAtsPosting({ board, kind, posting }: AtsRecord, now = n
 		// `fields` stays unset: a department or team name is the employer's own label, with no clear map to the seeded fields.
 		educationLevels: educationLevelsIn(`${title}\n${parts.text}`),
 		compensation: parts.pay.compensation,
+	};
+}
+
+// OPM occupational series (USAJOBS JobCategory codes) by group, the first two digits. Only a group whose series all
+// sit in one seeded field is listed; the others ("01" social science, "10" arts and information, "21" transportation) get no field.
+const USAJOBS_SERIES_GROUPS: Record<string, string> = {
+	'02': 'Business', '03': 'Business', '05': 'Business', '11': 'Business', '20': 'Business', '04': 'Science', '13': 'Science',
+	'06': 'Healthcare', '08': 'Engineering', '09': 'Legal', '12': 'Legal', '15': 'Data Science', '17': 'Education',
+	'18': 'Public Safety', '22': 'Computer Science',
+};
+// Series 1550 is Computer Science within the math group, 0185 is Social Work, and 2500 and up are the trade and labor jobs of the wage system.
+const seriesField = (code: string): string | undefined => (!/^\d{4}$/.test(code) ? undefined
+	: code === '1550' ? 'Computer Science' : code === '0185' ? 'Social Services' : Number(code) >= 2500 ? 'Skilled Trades'
+		: USAJOBS_SERIES_GROUPS[code.slice(0, 2)]);
+const USAJOBS_PAY_PERIODS: Record<string, string> = { PA: 'year', PM: 'month', PD: 'day', PH: 'hour' };
+// The API gives amounts as strings ("92108").
+const amountOf = (value: unknown): unknown => (typeof value === 'string' && value.trim() ? Number(value) : value);
+
+// One PositionLocation: CountryCode and CountrySubDivisionCode are names ("United States", "California"), and CityName
+// repeats them ("Point Loma Complex, San Diego, California"), so the city is the last part that is neither.
+function usajobsPlace(value: unknown): NormalizedLocation | null {
+	const { CountryCode, CountrySubDivisionCode, CityName } = recordOf(value);
+	const country = textOf(CountryCode);
+	const region = textOf(CountrySubDivisionCode);
+	const code = countryCodeOf(country);
+	if (!code) return null;
+	const city = textOf(CityName).split(',').map(part => part.trim()).filter(part => part && part !== region && part !== country).at(-1) ?? '';
+	// shortcut: "Anywhere in the U.S. (remote job)" is the only place label known to name no city; add others when real rows show them.
+	return placeOf(/\banywhere\b/i.test(city) ? '' : city, usStateOf(region), code);
+}
+
+export function normalizeUsajobs({ kind, item }: UsajobsRecord, now = new Date()): NormalizedOpportunity {
+	// MatchedObjectId is the control number, the id of one announcement. PositionID is the agency's announcement number.
+	const externalId = typeof item.MatchedObjectId === 'number' ? String(item.MatchedObjectId) : textOf(item.MatchedObjectId);
+	const job = recordOf(item.MatchedObjectDescriptor);
+	const details = recordOf(recordOf(job.UserArea).Details);
+	const title = textOf(job.PositionTitle);
+	if (!externalId) throw new Error('A USAJOBS posting is missing its MatchedObjectId.');
+	if (!title) throw new Error(`The USAJOBS posting ${externalId} is missing its title.`);
+
+	// PositionURI is the announcement on usajobs.gov. ApplyURI is the same page with the PostingChannelID that USAJOBS asks
+	// job boards to send applicants with.
+	const sourceUrl = textOf(job.PositionURI);
+	const applicationUrl = stringsOf(job.ApplyURI)[0] ?? sourceUrl;
+	// The URLs are rendered as links for users, so only http(s) gets through.
+	for (const url of [sourceUrl, applicationUrl]) {
+		if (!/^https?:$/.test(URL.parse(url)?.protocol ?? '')) throw new Error(`The USAJOBS posting ${externalId} has an invalid url.`);
+	}
+
+	// The close date is a day ("2026-12-01T23:59:59.997" or "2026-12-01T00:00:00Z"), stored as the end of that UTC day like the other sources.
+	const close = /^(\d{4})-(\d{2})-(\d{2})/.exec(textOf(job.ApplicationCloseDate));
+	const applicationDeadline = close ? endOfUtcDay(Number(close[1]), Number(close[2]) - 1, Number(close[3])) : null;
+	const qualifications = stringsOf([job.QualificationSummary, details.Education].flat()).join('\n\n');
+	// MajorDuties is text in the docs and can be a list of paragraphs.
+	const text = stringsOf([details.JobSummary, details.MajorDuties, job.QualificationSummary, details.Education].flat()).join('\n\n');
+	const pay = recordOf(listOf(job.PositionRemuneration)[0]);
+	const { compensation, text: compensationText } = payOf(amountOf(pay.MinimumRange), amountOf(pay.MaximumRange), 'USD',
+		USAJOBS_PAY_PERIODS[textOf(pay.RateIntervalCode)]);
+	const fields = [...new Set(listOf(job.JobCategory).map(category => seriesField(textOf(recordOf(category).Code))).filter(Boolean))] as string[];
+
+	return {
+		title,
+		slug: `${USAJOBS_SOURCE_NAME}-${externalId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+		summary: null,
+		description: descriptionPreview(text) || null,
+		applicationUrl,
+		sourceUrl,
+		applicationDeadline,
+		externalId,
+		sourceType: 'api',
+		sourceName: USAJOBS_SOURCE_NAME,
+		postedAt: dateOf(job.PublicationStartDate),
+		status: statusFor(applicationDeadline, now),
+		category: JOB_CATEGORIES[kind],
+		compensationText,
+		// The hiring agency ("Veterans Health Administration"), not the department above it ("Department of Veterans Affairs").
+		organization: organizationOf(textOf(job.OrganizationName) || job.DepartmentName),
+		// RemoteIndicator is not in the saved docs' response schema; a posting without it gets no work mode.
+		workMode: details.RemoteIndicator === true ? 'remote' : null,
+		locations: uniquePlaces(listOf(job.PositionLocation).map(usajobsPlace)),
+		fields: fields.map(name => ({ slug: name.toLowerCase().replaceAll(' ', '-'), name })),
+		educationLevels: educationLevelsIn(qualifications),
+		compensation,
 	};
 }

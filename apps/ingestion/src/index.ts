@@ -1,19 +1,21 @@
 import { fileURLToPath } from 'node:url';
-import { grantsGovKeywords, requireDatabaseUrl } from './config/env';
+import { grantsGovKeywords, requireDatabaseUrl, usajobsCredentials } from './config/env';
 import { extractGrantsGov } from './pipeline/extract';
 import {
-	inUnitedStates, normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, type NormalizedOpportunity,
+	inUnitedStates, normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, normalizeUsajobs, type NormalizedOpportunity,
 } from './pipeline/normalize';
 import { dedupeStoredRows, loadOpportunities, unlinkDuplicate } from './pipeline/persist';
 import { ATS_BOARDS, ATS_BOARDS_SOURCE_NAME, atsBoardPrefix, extractAtsBoards } from './sources/ats-boards';
 import { extractFreehire, FREEHIRE_SOURCE_NAME } from './sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME } from './sources/grants-gov';
 import { Scholarships360Scraper } from './sources/static-scrapers';
+import { extractUsajobs, USAJOBS_SOURCE_NAME } from './sources/usajobs';
 
 const USAGE = 'Usage: npm run ingest -w @radar/ingestion -- grants-gov [--keywords=health,education | --no-keyword] [--rows=100] [--max-results=10]\n'
 	+ '       npm run ingest -w @radar/ingestion -- scholarships360\n'
 	+ '       npm run ingest -w @radar/ingestion -- freehire [--posted-within-days=7] [--max-results=N per query]\n'
 	+ '       npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]\n'
+	+ '       npm run ingest -w @radar/ingestion -- usajobs [--max-results=N per hiring path]\n'
 	+ '       npm run ingest -w @radar/ingestion -- dedupe [--apply | --unlink=<opportunity id>]';
 
 type GrantsGovOptions = { keywords?: string; rows: number; maxResults?: number; noKeyword: boolean };
@@ -24,6 +26,7 @@ const JOBS: Record<string, (args: string[]) => Promise<void>> = {
 	scholarships360: runScholarships360,
 	[FREEHIRE_SOURCE_NAME]: runFreehire,
 	[ATS_BOARDS_SOURCE_NAME]: runAtsBoards,
+	[USAJOBS_SOURCE_NAME]: runUsajobs,
 	dedupe: runDedupe,
 };
 
@@ -193,6 +196,23 @@ async function runAtsBoards(args: string[]): Promise<void> {
 			throw error;
 		}
 	}, record => `${atsBoardPrefix(record.board)}${String(record.posting.id)}`, extraction.failedBoards, completeBoards);
+}
+
+// Reads the student and recent-graduate hiring paths and loads the postings in the United States, as ats-boards does.
+async function runUsajobs(args: string[]): Promise<void> {
+	let maxResults: number | undefined;
+	for (const arg of args) {
+		if (arg.startsWith('--max-results=')) maxResults = Number(arg.slice('--max-results='.length));
+		else throw new Error(USAGE);
+	}
+	if (maxResults !== undefined && (!Number.isSafeInteger(maxResults) || maxResults < 1)) {
+		throw new Error('--max-results must be a positive safe integer.');
+	}
+	const extraction = await extractUsajobs({ credentials: usajobsCredentials(), maxResults });
+	await normalizeAndLoad(USAJOBS_SOURCE_NAME, extraction.records, (record) => {
+		const opportunity = normalizeUsajobs(record);
+		return inUnitedStates(opportunity) ? opportunity : null;
+	}, record => String(record.item.MatchedObjectId ?? 'unknown'));
 }
 
 // Prints what the cleanup changes, and writes it only with --apply. --unlink makes one row visible and exempt from later runs.

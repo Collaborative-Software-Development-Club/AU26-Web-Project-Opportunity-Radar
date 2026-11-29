@@ -209,3 +209,56 @@ The rows from "internship / new grad" down count the 350 kept rows. Every kept r
 No student role had an empty location or a "Remote" with no country. The 3 with no place read were Stripe roles in Bucharest and Barcelona, whose offices are named "RO-Bucharest" and "ES-Barcelona". Across all 6,398 postings, 247 gave no place. None of them names a place in the United States except one "Toronto or Chicago". The 15 kept rows with no city and state are 13 Veeva rows written as "Massachusetts - Boston", which keep the country that Lever gives, and 2 Stripe rows that list cities under the office "US".
 
 The role check dropped 2 of the 400 rows that the first rule kept ("Program Manager, Intern Experience" and "Head of Early Career Recruiting") and added 36 with `entry level` in the title: 35 Veeva consulting roles and "Technical Recruiter (Entry Level)". The "Graduate" rule adds none of the 6,398 postings: the only title with the word is "Software Development Engineer - New Graduate", which the check already kept. Freehire now runs the same check (see "Role check" in the Freehire section).
+
+## USAJOBS
+
+- **Source name:** `usajobs`
+
+- **Run:** `npm run ingest -w @radar/ingestion -- usajobs [--max-results=N]`. One run reads the hiring path for students and then the one for recent graduates. `--max-results` caps the postings the run keeps from each path, before the United States filter. In the summary line, `fetched` counts the postings of both paths, with a posting that both paths return counted once.
+
+- **URL:** `GET https://data.usajobs.gov/api/Search?HiringPath=<student|graduates>&Fields=Full&ResultsPerPage=500&Page=<n>`. Docs: <https://developer.usajobs.gov/api-reference/get-api-search>. The Search API returns only announcements that are open now.
+
+- **Access Method:** `politeFetch` with the three headers the API requires: `Host: data.usajobs.gov`, `User-Agent` set to the email address the key was issued to, and `Authorization-Key` set to the key. The key and the address come from `USAJOBS_API_KEY` and `USAJOBS_USER_AGENT` in the repository-root `.env` (see `.env.example`). The command stops with an error that names the missing variable when one of them is empty. Neither value goes into a log line or into the repository.
+
+- **Rate Limit:** the docs allow up to 500 rows per page and 10,000 rows per query, and they give no request rate. The source asks for 500 rows per page and stops a path at its last page or at 10,000 rows. It sends at most one request per second and retries once on HTTP 429, a 5xx status or a network error.
+
+- **Terms:** the USAJOBS API Terms of Service (<https://developer.usajobs.gov/APIRequest/>) say: "Public Data may be copied, stored, reformatted, adapted, analyzed, published, redistributed, and used for lawful commercial or noncommercial purposes. Prior OPM approval is not required." The same terms forbid us to "falsely represent that a product or service is operated, sponsored, approved, or endorsed by OPM or another federal agency," or to use an official seal or logo. The app must never suggest that OPM endorses it. OPM also asks users to name USAJOBS as the source, to link to the official announcement, to show the date the data was retrieved, and to say that an unofficial product is not operated or endorsed by OPM. Applicants must apply as the announcement says, so the app links to the announcement and takes no application itself.
+
+- **Category:** the hiring path decides the category. The `student` path gives Internship, and the `graduates` path gives New Grad. When both paths return a posting, it loads once, as an internship. The shared role check (`studentRole`) does not run on this source. Federal titles often have no student word ("Student Trainee (Engineering)", "IT Specialist"), and the hiring path already marks each posting as a student or recent-graduate job. We made this choice from the docs, before reading any live response.
+
+- **Country:** United States only, with the rule of the ATS boards (`inUnitedStates`). A posting loads when at least one of its duty stations is in the United States. A posting with only stations abroad is left out. A posting at stations in the United States and abroad keeps all of them.
+
+- **Field Mapping** (`normalizeUsajobs` in `src/pipeline/normalize.ts`; every key is under `MatchedObjectDescriptor` unless the table says otherwise):
+
+| Field | Source |
+| -------------- | -------------- |
+| externalId | `MatchedObjectId`, the control number of the announcement |
+| title | `PositionTitle` |
+| description | `UserArea.Details.JobSummary`, `UserArea.Details.MajorDuties`, `QualificationSummary` and `UserArea.Details.Education`, joined |
+| applicationUrl | the first `ApplyURI`, or `PositionURI` when there is none |
+| sourceUrl | `PositionURI` |
+| applicationDeadline | the day of `ApplicationCloseDate` |
+| postedAt | `PublicationStartDate` |
+| organization | `OrganizationName`, or `DepartmentName` when it is empty |
+| location | each entry of `PositionLocation` |
+| workMode | `remote` when `UserArea.Details.RemoteIndicator` is `true`, otherwise `null` |
+| compensation | the first `PositionRemuneration` entry |
+| fields | the occupational series in `JobCategory[].Code` |
+| educationLevels | `QualificationSummary` and `UserArea.Details.Education` |
+
+  - `summary` is `null`. `status` is `active` unless the deadline has passed.
+  - `description` holds the same 1,000-character preview as the other job sources.
+  - `sourceUrl` is the announcement page on usajobs.gov. `applicationUrl` is the same page with `PostingChannelID=RESTAPI`, the value USAJOBS adds to the links of API users so that it can see where applicants come from. The source skips a posting whose URL is not http(s), or that has no id or title.
+  - `applicationDeadline` is the end of the closing day in UTC, as for the other sources. An announcement usually closes at 11:59 PM Eastern Time, so the stored deadline is a few hours earlier than the real one.
+  - `organization` is the hiring agency ("Veterans Health Administration"), not the department above it ("Department of Veterans Affairs"). A department holds thousands of postings, and the agency is the name the announcement shows.
+  - `location`: `CountryCode` and `CountrySubDivisionCode` are names ("United States", "California"). The city is the last part of `CityName` that is not the state or the country ("Point Loma Complex, San Diego, California" gives San Diego). When `PositionLocationDisplay` says "Multiple Locations", the source does not read that label. It keeps every entry of `PositionLocation` as its own location. "Anywhere in the U.S. (remote job)" gives the United States with no city.
+  - `workMode`: `RemoteIndicator` is a search filter in the docs, and the response schema in the docs does not list it. A posting without the key gets no work mode.
+  - `compensation`: `MinimumRange` and `MaximumRange` in US dollars, with `RateIntervalCode` `PA` as a year, `PM` as a month, `PD` as a day and `PH` as an hour. Any other code, such as `WC` (without compensation), stores no pay.
+  - `fields`: the first two digits of the series name its OPM group. A group maps to a seeded field only when all its series sit in that field: 02, 03, 05, 11 and 20 to Business, 04 and 13 to Science, 06 to Healthcare, 08 to Engineering, 09 and 12 to Legal, 15 to Data Science, 17 to Education, 18 to Public Safety, and 22 to Computer Science. Series 1550 is Computer Science, 0185 is Social Services, and 2500 and up (the trade and labor jobs of the Federal Wage System) are Skilled Trades. The other groups give no field, for example 01 (social science) and 10 (information and arts). A Pathways student trainee series ends in 99 and is in its group ("0899" is Engineering).
+  - `educationLevels` use the shared rule (`educationLevelsIn`).
+
+- **Dedup Strategy:** `MatchedObjectId` as `external_id`. A posting that both hiring paths return loads once. The loader then runs the cross-source dedupe (see "Duplicate listings" in `docs/data-model.md`).
+
+- **Refresh:** no schedule yet. The source has no closing step like the one of the ATS boards. Every posting has a closing date, and the loader marks a row `expired` when that date has passed. An announcement that an agency cancels before its closing date stays `active` until that date.
+
+- **Coverage:** not checked. The tests use a fixture built from the field names and the example in the docs (`test/fixtures/usajobs-search.json`), not a live response.

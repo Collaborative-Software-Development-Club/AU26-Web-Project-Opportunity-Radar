@@ -1,0 +1,134 @@
+{
+  "_comment": "Constructed, not a live response: one Search API response for each hiring path, built from the field names and the example in https://developer.usajobs.gov/api-reference/get-api-search. RemoteIndicator is not in that schema. Posting 900001 is in both paths.",
+  "student": {
+    "LanguageCode": "EN",
+    "SearchParameters": {},
+    "SearchResult": {
+      "SearchResultCount": 3,
+      "SearchResultCountAll": 3,
+      "SearchResultItems": [
+        {
+          "MatchedObjectId": "900001",
+          "MatchedObjectDescriptor": {
+            "PositionID": "NE-26-0001-PATH",
+            "PositionTitle": "Student Trainee (Engineering)",
+            "PositionURI": "https://www.usajobs.gov/GetJob/ViewDetails/900001",
+            "ApplyURI": ["https://www.usajobs.gov/GetJob/ViewDetails/900001?PostingChannelID=RESTAPI"],
+            "PositionLocationDisplay": "Philadelphia, Pennsylvania",
+            "PositionLocation": [
+              { "LocationName": "Philadelphia, Pennsylvania", "CountryCode": "United States", "CountrySubDivisionCode": "Pennsylvania", "CityName": "Philadelphia, Pennsylvania", "Longitude": -75.16, "Latitude": 39.95 }
+            ],
+            "OrganizationName": "Naval Sea Systems Command",
+            "DepartmentName": "Department of the Navy",
+            "JobCategory": [{ "Name": "Engineering and Architecture Student Trainee", "Code": "0899" }],
+            "JobGrade": [{ "Code": "GS" }],
+            "PositionSchedule": [{ "Name": "Full-time", "Code": "1" }],
+            "PositionOfferingType": [{ "Name": "Internships", "Code": "15328" }],
+            "QualificationSummary": "You must be enrolled in a bachelor's degree program in engineering at an accredited college or university.",
+            "PositionRemuneration": [{ "MinimumRange": "18.15", "MaximumRange": "20.37", "RateIntervalCode": "PH", "Description": "Per Hour" }],
+            "PositionStartDate": "2026-11-20T00:00:00Z",
+            "PositionEndDate": "2026-12-15T00:00:00Z",
+            "PublicationStartDate": "2026-11-20T00:00:00Z",
+            "ApplicationCloseDate": "2026-12-15T00:00:00Z",
+            "PositionFormattedDescription": [{ "Content": "Pathways internship in naval engineering.", "Label": "Dynamic Teaser", "LabelDescription": "Hit highlighting for keyword searches." }],
+            "UserArea": {
+              "Details": {
+                "JobSummary": "This is a Pathways Internship in naval engineering for current students.",
+                "MajorDuties": "You will assist engineers with tests of ship systems.",
+                "Education": "Current enrollment in a bachelor's degree program is required.",
+                "WhoMayApply": { "Name": "Students", "Code": "15514" },
+                "LowGrade": "04",
+                "HighGrade": "05",
+                "SubAgencyName": "Naval Surface Warfare Center",
+                "OrganizationCodes": "NV/NV24",
+                "RemoteIndicator": false
+              },
+              "IsRadialSearch": false
+            }
+          },
+          "RelevanceRank": 0.0
+        },
+        {
+          "MatchedObjectId": 900002,
+          "MatchedObjectDescriptor": {
+            "PositionID": "BLS-26-0002",
+            "PositionTitle": "Economics Student Trainee",
+            "PositionURI": "https://www.usajobs.gov/GetJob/ViewDetails/900002",
+            "ApplyURI": ["https://www.usajobs.gov/GetJob/ViewDetails/900002?PostingChannelID=RESTAPI"],
+            "PositionLocationDisplay": "Multiple Locations",
+            "PositionLocation": [
+              { "LocationName": "Washington, District of Columbia", "CountryCode": "United States", "CountrySubDivisionCode": "District of Columbia", "CityName": "Washington, District of Columbia" },
+              { "LocationName": "Denver, Colorado", "CountryCode": "United States", "CountrySubDivisionCode": "Colorado", "CityName": "Denver, Colorado" },
+              { "LocationName": "Kaiserslautern, Germany", "CountryCode": "Germany", "CountrySubDivisionCode": "Rheinland-Pfalz", "CityName": "Kaiserslautern, Germany" }
+            ],
+            "OrganizationName": "Bureau of Labor Statistics",
+            "DepartmentName": "Department of Labor",
+            "JobCategory": [{ "Name": "Social Science, Psychology and Welfare Student Trainee", "Code": "0199" }],
+            "QualificationSummary": "Enrollment in an undergraduate or graduate degree program in economics.",
+            "PositionRemuneration": [{ "MinimumRange": "39576", "MaximumRange": "51446", "RateIntervalCode": "PA", "Description": "Per Year" }],
+            "PublicationStartDate": "2026-11-18T00:00:00Z",
+            "ApplicationCloseDate": "2026-12-02T23:59:59.9970",
+            "UserArea": { "Details": { "JobSummary": "Pathways internship for economics students.", "MajorDuties": ["Collect labor data.", "Draft short tables."] } }
+          }
+        },
+        {
+          "MatchedObjectId": "900003",
+          "MatchedObjectDescriptor": {
+            "PositionTitle": "Student Trainee (Office Automation)",
+            "PositionURI": "https://www.usajobs.gov/GetJob/ViewDetails/900003",
+            "ApplyURI": ["https://www.usajobs.gov/GetJob/ViewDetails/900003?PostingChannelID=RESTAPI"],
+            "PositionLocationDisplay": "Yokota AB, Japan",
+            "PositionLocation": [{ "LocationName": "Yokota AB, Japan", "CountryCode": "Japan", "CountrySubDivisionCode": "", "CityName": "Yokota AB, Japan" }],
+            "OrganizationName": "Air Forces Pacific",
+            "DepartmentName": "Department of the Air Force",
+            "JobCategory": [{ "Name": "General Administrative, Clerical, and Office Services Student Trainee", "Code": "0399" }],
+            "QualificationSummary": "High school students may apply.",
+            "PositionRemuneration": [{ "MinimumRange": "0", "MaximumRange": "0", "RateIntervalCode": "WC", "Description": "Without Compensation" }],
+            "PublicationStartDate": "2026-11-01T00:00:00Z",
+            "ApplicationCloseDate": "2026-11-15T00:00:00Z",
+            "UserArea": { "Details": { "JobSummary": "Office work at an overseas base." } }
+          }
+        }
+      ],
+      "UserArea": { "NumberOfPages": "1", "IsRadialSearch": false }
+    }
+  },
+  "graduates": {
+    "LanguageCode": "EN",
+    "SearchParameters": {},
+    "SearchResult": {
+      "SearchResultCount": 2,
+      "SearchResultCountAll": 2,
+      "SearchResultItems": [
+        {
+          "MatchedObjectId": "900004",
+          "MatchedObjectDescriptor": {
+            "PositionID": "VHA-26-0004-RG",
+            "PositionTitle": "IT Specialist (Recent Graduate)",
+            "PositionURI": "https://www.usajobs.gov/GetJob/ViewDetails/900004",
+            "ApplyURI": ["https://www.usajobs.gov/GetJob/ViewDetails/900004?PostingChannelID=RESTAPI"],
+            "PositionLocationDisplay": "Anywhere in the U.S. (remote job)",
+            "PositionLocation": [{ "LocationName": "Anywhere in the U.S. (remote job)", "CountryCode": "United States", "CountrySubDivisionCode": "", "CityName": "Anywhere in the U.S. (remote job)" }],
+            "OrganizationName": "Veterans Health Administration",
+            "DepartmentName": "Department of Veterans Affairs",
+            "JobCategory": [{ "Name": "Information Technology", "Code": "2200" }, { "Name": "Information Technology Management", "Code": "2210" }],
+            "QualificationSummary": "A bachelor's or master's degree completed within the past two years.",
+            "PositionRemuneration": [{ "MinimumRange": "49025", "MaximumRange": "79363", "RateIntervalCode": "PA", "Description": "Per Year" }],
+            "PublicationStartDate": "2026-11-25T00:00:00Z",
+            "ApplicationCloseDate": "2026-12-09T00:00:00Z",
+            "UserArea": { "Details": { "JobSummary": "Pathways Recent Graduate role in IT operations.", "RemoteIndicator": true } }
+          }
+        },
+        {
+          "MatchedObjectId": "900001",
+          "MatchedObjectDescriptor": {
+            "PositionTitle": "Student Trainee (Engineering)",
+            "PositionURI": "https://www.usajobs.gov/GetJob/ViewDetails/900001",
+            "ApplyURI": ["https://www.usajobs.gov/GetJob/ViewDetails/900001?PostingChannelID=RESTAPI"]
+          }
+        }
+      ],
+      "UserArea": { "NumberOfPages": "1", "IsRadialSearch": false }
+    }
+  }
+}
