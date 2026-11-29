@@ -77,8 +77,15 @@ run, and no column stores it.
 | `<host>/hcmUI/CandidateExperience/<language>/sites/<site>/job/<number>` (Oracle Recruiting Cloud) | host and job number |
 | an employer page with `gh_jid=<id>` in the query | the page's host without `www.`, and the id |
 
-The query string, a trailing slash and letter case make no difference, and every other URL
-has no identity. An employer page with `gh_jid` names no Greenhouse board, so its identity
+The query string, a trailing slash and letter case make no difference to these forms.
+Any other URL is its own identity when it carries a posting id (`sameUrlIdentity`). The
+`utm_*` parameters, the fragment, a trailing slash and the case of the host are dropped,
+and the rest of the path and query stays. So two rows with one Paylocity URL
+(`/Recruiting/Jobs/Details/<id>`) and one title are one posting under any two organization
+names. A URL with no path, or with no digit in its path or query (`https://acme.com/careers`),
+has no identity. Nor does a URL that rows with two titles share, because it is a careers
+page of several jobs. A careers page with a digit in its URL and only one title still links
+that title's rows when their cities differ. An employer page with `gh_jid` names no Greenhouse board, so its identity
 differs from the one the same posting has on a Greenhouse host. Those two rows still link
 through the key. Rows with one identity and two titles are not merged, because two titles
 suggest the identity is wrong. A row with no key is never matched, whatever its URL.

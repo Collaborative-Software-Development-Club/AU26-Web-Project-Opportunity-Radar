@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  boardKey, dedupeKey, organizationKey, planDuplicateLinks, postingIdentity, type DedupeInput, type DedupeRow,
+  boardKey, dedupeKey, organizationKey, planDuplicateLinks, postingIdentity, sameUrlIdentity, type DedupeInput, type DedupeRow,
 } from '../src/pipeline/dedupe';
 
 const eindhoven = [{ city: 'Eindhoven', stateRegion: null, country: 'Netherlands', countryCode: 'NL' }];
@@ -232,4 +232,61 @@ test('does not merge one posting identity under two titles, or a row without a k
     row('d', { dedupeExempt: true, applicationUrl: LEVER }),
   ]);
   assert.deepEqual(plan, { changes: [], ambiguous: [] });
+});
+
+test('reads the URL itself as the identity when it carries an id, without utm_*, fragment, trailing slash or host case', () => {
+  const paylocity = 'recruiting.paylocity.com/Recruiting/Jobs/Details/2969291';
+  assert.equal(sameUrlIdentity('https://recruiting.paylocity.com/Recruiting/Jobs/Details/2969291'), paylocity);
+  assert.equal(sameUrlIdentity('https://Recruiting.Paylocity.com/Recruiting/Jobs/Details/2969291/?utm_source=freehire.me&UTM_medium=x#apply'), paylocity);
+  // Another query parameter is part of the posting: BrassRing names the job in jobid.
+  const brassring = 'https://xjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=26144&siteid=5496&PageType=JobDetails&jobid=';
+  assert.notEqual(sameUrlIdentity(`${brassring}771478`), sameUrlIdentity(`${brassring}771598`));
+  // The path keeps its case.
+  assert.notEqual(sameUrlIdentity('https://recruiting.paylocity.com/recruiting/jobs/details/2969291'), paylocity);
+  for (const url of ['https://acme.com', 'https://acme.com/?page=2', 'https://acme.com/?utm_source=freehire.me', 'https://acme.com/careers/', 'https://acme.com/jobs?utm_campaign=2027', 'not a url']) {
+    assert.equal(sameUrlIdentity(url), null, url);
+  }
+});
+
+// Two rows of one posting under two organization names, as Freehire stores them: two keys, one URL, one board.
+const linksAcrossNames = (url: string, title = 'Accounting Intern') => assert.deepEqual(planDuplicateLinks([
+  row('a', { title, dedupeKey: 'key-a', applicationUrl: `${url}?utm_source=freehire.me` }),
+  row('b', { title, dedupeKey: 'key-b', applicationUrl: url }),
+]), { changes: [{ id: 'b', duplicateOfId: 'a' }], ambiguous: [] });
+
+test('links one Paylocity posting under two organization names by its URL', () => {
+  linksAcrossNames('https://recruiting.paylocity.com/Recruiting/Jobs/Details/2969291');
+});
+
+test('links one Hireology posting under two organization names by its URL', () => {
+  linksAcrossNames('https://careers.hireology.com/acmeautogroup/1234567/description');
+});
+
+test('links one Pinpoint posting under two organization names by its URL', () => {
+  linksAcrossNames('https://acme.pinpointhq.com/en/postings/6f1c2b9e-3d4a-4b5c-8e7f-0a1b2c3d4e5f');
+});
+
+test('links one Roche posting stored with and without a trailing slash, which made it ambiguous', () => {
+  const url = 'https://careers.roche.com/global/en/job/ROCHGLOBAL202610126493EXTERNALENGLOBAL';
+  assert.deepEqual(planDuplicateLinks([
+    row('slash', { title: 'Intern - Site Services/Admin assistant/Event Management', applicationUrl: `${url}/?utm_source=freehire.me` }),
+    row('plain', { title: 'Intern- [Site Services/Admin assistant/ Event Management]', applicationUrl: `${url}?utm_source=freehire.me` }),
+  ]), { changes: [{ id: 'slash', duplicateOfId: 'plain' }], ambiguous: [] });
+});
+
+test('keeps one title in two cities on a generic careers URL apart', () => {
+  // One organization and title, so the keys differ only by the city.
+  for (const url of ['https://acme.com/careers', 'https://acme.com/']) {
+    assert.deepEqual(planDuplicateLinks([
+      row('austin', { dedupeKey: 'key-austin', applicationUrl: url }),
+      row('denver', { dedupeKey: 'key-denver', applicationUrl: url }),
+    ]), { changes: [], ambiguous: [] }, url);
+  }
+  // A page with a digit that rows with two titles share is a careers page too.
+  const page = 'https://acme.com/careers/2027-internships';
+  assert.deepEqual(planDuplicateLinks([
+    row('austin', { dedupeKey: 'key-austin', applicationUrl: page }),
+    row('denver', { dedupeKey: 'key-denver', applicationUrl: page }),
+    row('cashier', { title: 'Cashier Intern', dedupeKey: 'key-cashier', applicationUrl: page }),
+  ]), { changes: [], ambiguous: [] });
 });

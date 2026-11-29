@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import type { NormalizedLocation } from './normalize';
 
 // Cross-board dedupe: an exact match on normalized organization, title and locations, with no similarity score.
-// Two rows whose application URLs name one posting also match, whatever their organization names.
+// Two rows whose application URLs name one posting also match, whatever their organization names, and so do two rows
+// with one title and one application URL.
 // A duplicate is linked to one visible row and hidden; nothing is deleted or merged.
 
 export type DedupeInput = {
@@ -106,6 +107,17 @@ export function postingIdentity(applicationUrl: string): string | null {
 	return id && /^\d+$/.test(id) ? `${url.hostname.replace(/^www\./, '')}?gh_jid=${id}` : null;
 }
 
+// The application URL as a posting identity, for a URL with no known form. Null for a URL with no path, or with no digit
+// in its path or query, such as a careers home page: it names no posting id. utm_* parameters, the fragment, a trailing
+// slash and the case of the host make no difference.
+export function sameUrlIdentity(applicationUrl: string): string | null {
+	const url = URL.parse(applicationUrl.trim());
+	if (!url) return null;
+	const path = url.pathname.replace(/\/+$/, '');
+	const query = new URLSearchParams([...url.searchParams].filter(([name]) => !/^utm_/i.test(name))).toString();
+	return path && /\d/.test(path + query) ? `${url.host}${path}${query && `?${query}`}` : null;
+}
+
 // Active first, then the earliest first_seen_at, then the lowest id.
 function visibleFirst(a: DedupeRow, b: DedupeRow): number {
 	const active = Number(b.status === 'active') - Number(a.status === 'active');
@@ -116,7 +128,8 @@ function visibleFirst(a: DedupeRow, b: DedupeRow): number {
 }
 
 // Plans every link from scratch, so a run fixes links left by an older rule. Exempt rows are left alone.
-// Rows with one posting identity and one title are one posting, whatever their keys and boards. Postings that share a key
+// Rows with one posting identity and one title are one posting, whatever their keys and boards. For a URL with no known
+// form, the identity is the URL itself, unless rows with two titles share it. Postings that share a key
 // form a group. A group with two postings on one board is ambiguous: that board lists them as two jobs, so only the rows
 // of one posting are linked in it.
 export function planDuplicateLinks(rows: readonly DedupeRow[]): DuplicateLinkPlan {
@@ -130,12 +143,20 @@ export function planDuplicateLinks(rows: readonly DedupeRow[]): DuplicateLinkPla
 		return node;
 	};
 	const keyed: { row: DedupeRow; posting: string }[] = [];
+	// A URL that rows with two titles share is a careers page of several jobs, so it names no posting.
+	// shortcut: such a page with a digit and one title still links that title in two cities; compare locations if one shows up.
+	const titlesAt = new Map<string, Set<string>>();
+	for (const row of rows) {
+		const url = row.dedupeKey ? sameUrlIdentity(row.applicationUrl) : null;
+		if (url) titlesAt.set(url, (titlesAt.get(url) ?? new Set<string>()).add(titleKey(row.title)));
+	}
 
 	for (const row of rows) {
 		if (row.dedupeExempt) continue;
 		target.set(row.id, null);
 		if (!row.dedupeKey) continue;
-		const identity = postingIdentity(row.applicationUrl);
+		const url = sameUrlIdentity(row.applicationUrl);
+		const identity = postingIdentity(row.applicationUrl) ?? (url && titlesAt.get(url)!.size === 1 ? url : null);
 		// One identity under two titles is a sign of a wrong identity, so the title is part of the posting.
 		const posting = identity ? `${identity} ${titleKey(row.title)}` : row.id;
 		keyed.push({ row, posting });
