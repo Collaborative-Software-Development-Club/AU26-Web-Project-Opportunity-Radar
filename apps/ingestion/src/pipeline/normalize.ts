@@ -557,7 +557,11 @@ const seriesField = (code: string): string | undefined => (!/^\d{4}$/.test(code)
 	: code === '1550' ? 'Computer Science' : code === '0185' ? 'Social Services' : Number(code) >= 2500 ? 'Skilled Trades'
 		: USAJOBS_SERIES_GROUPS[code.slice(0, 2)]);
 const USAJOBS_PAY_PERIODS: Record<string, string> = { PA: 'year', PM: 'month', PD: 'day', PH: 'hour' };
-// The API gives amounts as strings ("92108").
+// The API gives amounts as strings ("92108"), and its dates have no time zone ("2027-01-13T23:59:59.9970"), so only the day is read.
+const usajobsDay = (value: unknown): [number, number, number] | null => {
+	const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(textOf(value));
+	return day ? [Number(day[1]), Number(day[2]) - 1, Number(day[3])] : null;
+};
 const amountOf = (value: unknown): unknown => (typeof value === 'string' && value.trim() ? Number(value) : value);
 
 // One PositionLocation: CountryCode and CountrySubDivisionCode are names ("United States", "California"), and CityName
@@ -582,24 +586,27 @@ export function normalizeUsajobs({ kind, item }: UsajobsRecord, now = new Date()
 	if (!externalId) throw new Error('A USAJOBS posting is missing its MatchedObjectId.');
 	if (!title) throw new Error(`The USAJOBS posting ${externalId} is missing its title.`);
 
-	// PositionURI is the announcement on usajobs.gov. ApplyURI is the same page with the PostingChannelID that USAJOBS asks
-	// job boards to send applicants with.
-	const sourceUrl = textOf(job.PositionURI);
-	const applicationUrl = stringsOf(job.ApplyURI)[0] ?? sourceUrl;
-	// The URLs are rendered as links for users, so only http(s) gets through.
-	for (const url of [sourceUrl, applicationUrl]) {
-		if (!/^https?:$/.test(URL.parse(url)?.protocol ?? '')) throw new Error(`The USAJOBS posting ${externalId} has an invalid url.`);
-	}
+	// PositionURI is the announcement on usajobs.gov, where the applicant starts. ApplyURI held the same URL in every posting of
+	// the sample. href drops the ":443" that both carry.
+	const [sourceUrl, applicationUrl] = [textOf(job.PositionURI), stringsOf(job.ApplyURI)[0] ?? textOf(job.PositionURI)].map((raw) => {
+		const url = URL.parse(raw);
+		// The URLs are rendered as links for users, so only http(s) gets through.
+		if (!url || !/^https?:$/.test(url.protocol)) throw new Error(`The USAJOBS posting ${externalId} has an invalid url.`);
+		return url.href;
+	}) as [string, string];
 
-	// The close date is a day ("2026-12-01T23:59:59.997" or "2026-12-01T00:00:00Z"), stored as the end of that UTC day like the other sources.
-	const close = /^(\d{4})-(\d{2})-(\d{2})/.exec(textOf(job.ApplicationCloseDate));
-	const applicationDeadline = close ? endOfUtcDay(Number(close[1]), Number(close[2]) - 1, Number(close[3])) : null;
+	// The closing day is stored as the end of that UTC day, like the other sources.
+	const close = usajobsDay(job.ApplicationCloseDate);
+	const applicationDeadline = close ? endOfUtcDay(...close) : null;
+	const posted = usajobsDay(job.PublicationStartDate);
 	const qualifications = stringsOf([job.QualificationSummary, details.Education].flat()).join('\n\n');
-	// MajorDuties is text in the docs and can be a list of paragraphs.
+	// MajorDuties is a list of paragraphs (text in the docs).
 	const text = stringsOf([details.JobSummary, details.MajorDuties, job.QualificationSummary, details.Education].flat()).join('\n\n');
 	const pay = recordOf(listOf(job.PositionRemuneration)[0]);
-	const { compensation, text: compensationText } = payOf(amountOf(pay.MinimumRange), amountOf(pay.MaximumRange), 'USD',
+	const { compensation, text: payText } = payOf(amountOf(pay.MinimumRange), amountOf(pay.MaximumRange), 'USD',
 		USAJOBS_PAY_PERIODS[textOf(pay.RateIntervalCode)]);
+	// Without a period ("WC" Without Compensation, "ST" Student Stipend Paid) the API's own words are kept as text.
+	const compensationText = payText ?? (textOf(pay.Description) || null);
 	const fields = [...new Set(listOf(job.JobCategory).map(category => seriesField(textOf(recordOf(category).Code))).filter(Boolean))] as string[];
 
 	return {
@@ -613,14 +620,15 @@ export function normalizeUsajobs({ kind, item }: UsajobsRecord, now = new Date()
 		externalId,
 		sourceType: 'api',
 		sourceName: USAJOBS_SOURCE_NAME,
-		postedAt: dateOf(job.PublicationStartDate),
+		postedAt: posted ? new Date(Date.UTC(...posted)) : null,
 		status: statusFor(applicationDeadline, now),
 		category: JOB_CATEGORIES[kind],
 		compensationText,
 		// The hiring agency ("Veterans Health Administration"), not the department above it ("Department of Veterans Affairs").
 		organization: organizationOf(textOf(job.OrganizationName) || job.DepartmentName),
-		// RemoteIndicator is not in the saved docs' response schema; a posting without it gets no work mode.
-		workMode: details.RemoteIndicator === true ? 'remote' : null,
+		// Every posting in the sample has both keys. Telework is some days at home and the rest at the duty station.
+		workMode: details.RemoteIndicator === true ? 'remote' : details.TeleworkEligible === true ? 'hybrid'
+			: details.RemoteIndicator === false && details.TeleworkEligible === false ? 'onsite' : null,
 		locations: uniquePlaces(listOf(job.PositionLocation).map(usajobsPlace)),
 		fields: fields.map(name => ({ slug: name.toLowerCase().replaceAll(' ', '-'), name })),
 		educationLevels: educationLevelsIn(qualifications),

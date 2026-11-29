@@ -8,12 +8,21 @@ const PAGE_SIZE = 500;
 const MAX_ROWS = 10_000;
 
 export type UsajobsKind = StudentRole;
-// The hiring path decides the category. Students go first, so a posting open to both paths loads as an internship.
+// The hiring path decides the category. A posting open to both paths is an internship only when its offering type is
+// 15328, the type of the internships in the sample ("Pathways Indefinite Internship", SURF); otherwise it is a job for graduates.
 export const USAJOBS_HIRING_PATHS: Record<UsajobsKind, string> = { internship: 'student', 'new-grad': 'graduates' };
+const INTERNSHIP_OFFERING_TYPE = '15328';
+// Both paths also return supervisory and clinical jobs at GS-12 and GS-13; a grade of 12 or more is not an entry role.
+const MAX_LOW_GRADE = 11;
 
 // One entry of SearchResult.SearchResultItems; normalizeUsajobs reads the keys.
 export type UsajobsItem = { MatchedObjectId?: unknown; MatchedObjectDescriptor?: unknown; [key: string]: unknown };
 export type UsajobsRecord = { kind: UsajobsKind; item: UsajobsItem };
+type Descriptor = { PositionOfferingType?: { Code?: unknown }[]; UserArea?: { Details?: { LowGrade?: unknown } } };
+const descriptor = (item: UsajobsItem) => (item.MatchedObjectDescriptor ?? {}) as Descriptor;
+
+// The lowest grade is a number ("7", "07") on the GS-like scales; volunteer posts give "0" and pay bands give letters ("G").
+export const entryGrade = (item: UsajobsItem): boolean => !(Number(descriptor(item).UserArea?.Details?.LowGrade) > MAX_LOW_GRADE);
 export type UsajobsCredentials = { apiKey: string; userAgent: string };
 
 type UsajobsSearchResponse = { SearchResult?: { SearchResultCountAll?: unknown; SearchResultItems?: unknown } };
@@ -50,7 +59,7 @@ export async function fetchUsajobsPage(
 	return { items: items.filter((item): item is UsajobsItem => Boolean(item) && typeof item === 'object'), total };
 }
 
-// Reads each hiring path page by page and keeps a posting that both paths return once, under the first path.
+// Reads each hiring path page by page and keeps the entry-grade postings, each once.
 // maxResults caps the postings kept from each path, not the whole run.
 export async function extractUsajobs(options: {
 	credentials: UsajobsCredentials;
@@ -58,7 +67,7 @@ export async function extractUsajobs(options: {
 	fetchOptions?: PoliteFetchOptions;
 }): Promise<{ records: UsajobsRecord[] }> {
 	const maxResults = options.maxResults ?? Number.POSITIVE_INFINITY;
-	const seen = new Set<string>();
+	const seen = new Map<string, UsajobsRecord>();
 	const records: UsajobsRecord[] = [];
 
 	for (const kind of Object.keys(USAJOBS_HIRING_PATHS) as UsajobsKind[]) {
@@ -67,11 +76,17 @@ export async function extractUsajobs(options: {
 			const { items, total } = await fetchUsajobsPage(USAJOBS_HIRING_PATHS[kind], page, options.credentials, options.fetchOptions);
 			for (const item of items) {
 				if (taken >= maxResults) break;
+				if (!entryGrade(item)) continue;
 				// A posting without an id is kept, and the normalizer rejects it.
 				const id = String(item.MatchedObjectId ?? '').trim();
-				if (id && seen.has(id)) continue;
-				seen.add(id);
-				records.push({ kind, item });
+				const first = seen.get(id);
+				if (id && first) {
+					if (descriptor(first.item).PositionOfferingType?.[0]?.Code !== INTERNSHIP_OFFERING_TYPE) first.kind = 'new-grad';
+					continue;
+				}
+				const record = { kind, item };
+				if (id) seen.set(id, record);
+				records.push(record);
 				taken += 1;
 			}
 			if (items.length < PAGE_SIZE || page * PAGE_SIZE >= Math.min(total, MAX_ROWS)) break;

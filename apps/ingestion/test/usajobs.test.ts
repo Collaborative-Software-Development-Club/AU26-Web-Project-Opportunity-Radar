@@ -5,9 +5,9 @@ import { usajobsCredentials } from '../src/config/env';
 import { inUnitedStates, normalizeUsajobs } from '../src/pipeline/normalize';
 import { loadOpportunities, type OpportunityStore } from '../src/pipeline/persist';
 import { resetPoliteFetchState } from '../src/sources/politeFetch';
-import { extractUsajobs, usajobsSearchUrl, type UsajobsItem, type UsajobsRecord } from '../src/sources/usajobs';
+import { entryGrade, extractUsajobs, usajobsSearchUrl, type UsajobsItem, type UsajobsRecord } from '../src/sources/usajobs';
 
-// Constructed from the API docs, not a live response (see its _comment).
+// Real postings cut from the live responses (see its _comment).
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/usajobs-search.json', import.meta.url), 'utf8')) as Record<string, { SearchResult: { SearchResultItems: UsajobsItem[] } }>;
 const student = fixture.student!.SearchResult.SearchResultItems;
 const graduates = fixture.graduates!.SearchResult.SearchResultItems;
@@ -52,7 +52,7 @@ test('pages through each hiring path with the three required headers, and keeps 
 	const api = fakeApi(new Map([
 		[usajobsSearchUrl('student', 1), page(items(1, 500), 501)],
 		[usajobsSearchUrl('student', 2), page(items(501, 1), 501)],
-		// The graduates path repeats posting 1, which stays an internship.
+		// The graduates path repeats posting 1, which has no internship offering type and so becomes a job for graduates.
 		[usajobsSearchUrl('graduates', 1), page([{ MatchedObjectId: '1' }, ...items(1001, 2)], 3)],
 	]));
 	const { records } = await extractUsajobs({ credentials, fetchOptions: api.fetchOptions });
@@ -67,7 +67,7 @@ test('pages through each hiring path with the three required headers, and keeps 
 		assert.equal(headers.get('authorization-key'), credentials.apiKey);
 	}
 	assert.equal(records.length, 503);
-	assert.deepEqual(records.filter(record => record.item.MatchedObjectId === '1').map(record => record.kind), ['internship']);
+	assert.deepEqual(records.filter(record => record.item.MatchedObjectId === '1').map(record => record.kind), ['new-grad']);
 	assert.deepEqual(records.slice(-2).map(record => [record.kind, record.item.MatchedObjectId]), [['new-grad', '1001'], ['new-grad', '1002']]);
 });
 
@@ -93,84 +93,117 @@ test('rejects a response that is not a search result', async () => {
 	await assert.rejects(extractUsajobs({ credentials, fetchOptions: api.fetchOptions }), /USAJOBS search response was invalid/);
 });
 
-test('normalizes a student posting into an internship with its deadline, pay, place, field and education', () => {
-	const row = normalize({ kind: 'internship', item: student[0]! });
-	assert.deepEqual(row, {
-		title: 'Student Trainee (Engineering)',
-		slug: 'usajobs-900001',
+const byId = (id: string) => [...student, ...graduates].find(item => item.MatchedObjectId === id)!;
+
+test('reads both paths of the real responses, drops a GS-13 job and files a posting of both paths by its offering type', async () => {
+	const api = fakeApi(new Map([
+		[usajobsSearchUrl('student', 1), fixture.student],
+		[usajobsSearchUrl('graduates', 1), fixture.graduates],
+	]));
+	const { records } = await extractUsajobs({ credentials, fetchOptions: api.fetchOptions });
+	assert.deepEqual(records.map(record => [record.item.MatchedObjectId, record.kind]), [
+		['893042500', 'internship'],
+		['889003500', 'internship'],
+		['869474800', 'internship'],
+		// In both paths: a law clerk appointment (offering type 15318) is a job for graduates, an internship type (15328) stays one.
+		['886646400', 'new-grad'],
+		['887073900', 'internship'],
+		['889011200', 'new-grad'],
+		['864894100', 'new-grad'],
+		// 891816600, "Dentist (Pediatric)" at GS-13, is not an entry role.
+	]);
+	assert.equal(entryGrade(byId('891816600')), false);
+	// A volunteer post has grade "0" and an FAA pay band has the letter "G"; both stay.
+	assert.ok(entryGrade(byId('889003500')) && entryGrade(byId('864894100')));
+});
+
+test('normalizes a real student posting into an internship with its deadline, pay, places, field and work mode', () => {
+	const row = normalize({ kind: 'internship', item: byId('893042500') });
+	assert.deepEqual({ ...row, description: row.description?.slice(0, 60) }, {
+		title: 'Student Trainee (Data Scientist) Pathways Intern',
+		slug: 'usajobs-893042500',
 		summary: null,
-		description: 'This is a Pathways Internship in naval engineering for current students.\n\nYou will assist engineers with tests of ship systems.\n\n'
-			+ "You must be enrolled in a bachelor's degree program in engineering at an accredited college or university.\n\n"
-			+ "Current enrollment in a bachelor's degree program is required.",
-		applicationUrl: 'https://www.usajobs.gov/GetJob/ViewDetails/900001?PostingChannelID=RESTAPI',
-		sourceUrl: 'https://www.usajobs.gov/GetJob/ViewDetails/900001',
+		description: 'The Office of Inspector General (OIG), works within the U. S',
+		// The API writes "https://www.usajobs.gov:443/job/893042500" in both keys.
+		applicationUrl: 'https://www.usajobs.gov/job/893042500',
+		sourceUrl: 'https://www.usajobs.gov/job/893042500',
+		// "2026-12-15T23:59:59.9970" and "2026-11-16T00:00:00.0000" have no time zone, so only the day is read.
 		applicationDeadline: new Date('2026-12-15T23:59:59.999Z'),
-		externalId: '900001',
+		externalId: '893042500',
 		sourceType: 'api',
 		sourceName: 'usajobs',
-		postedAt: new Date('2026-11-20T00:00:00Z'),
+		postedAt: new Date('2026-11-16T00:00:00Z'),
 		status: 'active',
 		category: { slug: 'internship', name: 'Internship' },
-		compensationText: '$18.15–$20.37/hour',
-		organization: { name: 'Naval Sea Systems Command', slug: 'naval-sea-systems-command' },
-		workMode: null,
-		locations: [{ city: 'Philadelphia', stateRegion: 'Pennsylvania', country: 'United States', countryCode: 'US' }],
-		fields: [{ slug: 'engineering', name: 'Engineering' }],
-		educationLevels: ['Bachelor'],
-		compensation: { compensationType: 'pay', isPaid: true, minAmount: '18.15', maxAmount: '20.37', currency: 'USD', period: 'hour' },
+		compensationText: '$57,150–$75,059/year',
+		organization: { name: 'Office of Inspector General', slug: 'office-of-inspector-general' },
+		workMode: 'onsite',
+		locations: [
+			{ city: 'Washington', stateRegion: 'District of Columbia', country: 'United States', countryCode: 'US' },
+			{ city: 'Woburn', stateRegion: 'Massachusetts', country: 'United States', countryCode: 'US' },
+		],
+		fields: [{ slug: 'data-science', name: 'Data Science' }],
+		educationLevels: [],
+		compensation: { compensationType: 'pay', isPaid: true, minAmount: '57150.00', maxAmount: '75059.00', currency: 'USD', period: 'year' },
 	});
+	// MajorDuties is a list of paragraphs.
+	assert.match(row.description ?? '', /\n\n/);
 });
 
-test('keeps every duty station, including one abroad, and reads a numeric id and a list of duties', () => {
-	const row = normalize({ kind: 'internship', item: student[1]! });
-	assert.equal(row.externalId, '900002');
+test('reads remote, telework and "Anywhere in the U.S.", and keeps a stipend as text', () => {
+	const remote = normalize({ kind: 'internship', item: byId('869474800') });
+	assert.equal(remote.workMode, 'remote');
+	assert.deepEqual(remote.locations, [{ city: null, stateRegion: null, country: 'United States', countryCode: 'US' }]);
+	assert.equal(remote.compensationText, '$21.36–$24.04/hour');
+
+	assert.equal(normalize({ kind: 'new-grad', item: byId('889011200') }).workMode, 'hybrid');
+
+	const surf = normalize({ kind: 'internship', item: byId('889003500') });
+	assert.equal(surf.compensation, null);
+	assert.equal(surf.compensationText, 'Student Stipend Paid');
+	assert.deepEqual(surf.educationLevels, ['Bachelor', 'Master', 'PhD']);
+});
+
+test('counts a territory as the United States, keeps a station abroad, and leaves out a posting with none at home', () => {
+	const row = normalize({ kind: 'new-grad', item: byId('864894100') });
 	assert.deepEqual(row.locations, [
-		{ city: 'Washington', stateRegion: 'District of Columbia', country: 'United States', countryCode: 'US' },
-		{ city: 'Denver', stateRegion: 'Colorado', country: 'United States', countryCode: 'US' },
-		{ city: 'Kaiserslautern', stateRegion: null, country: 'Germany', countryCode: 'DE' },
+		{ city: 'Saint Thomas', stateRegion: null, country: 'United States', countryCode: 'US' },
+		{ city: 'Pago Pago', stateRegion: null, country: 'United States', countryCode: 'US' },
+		{ city: null, stateRegion: null, country: 'Belgium', countryCode: 'BE' },
 	]);
 	assert.ok(inUnitedStates(row));
-	assert.match(row.description ?? '', /Collect labor data\.\n\nDraft short tables\./);
-	// "2026-12-02T23:59:59.9970" is a day too, with no time zone.
-	assert.deepEqual(row.applicationDeadline, new Date('2026-12-02T23:59:59.999Z'));
-	assert.equal(row.compensationText, '$39,576–$51,446/year');
-	// Series group 01 (social science) maps to no field.
-	assert.deepEqual(row.fields, []);
-	assert.deepEqual(row.educationLevels, ['Bachelor', 'Master', 'PhD']);
+	assert.deepEqual(row.fields, [{ slug: 'engineering', name: 'Engineering' }]);
+
+	const job = byId('864894100').MatchedObjectDescriptor as { PositionLocation: unknown[] };
+	const abroad = normalize({ kind: 'new-grad', item: { ...byId('864894100'), MatchedObjectDescriptor: { ...job, PositionLocation: job.PositionLocation.slice(2) } } });
+	assert.equal(inUnitedStates(abroad), false);
 });
 
-test('leaves out a posting with no US duty station, and stores no pay without compensation', () => {
-	const row = normalize({ kind: 'internship', item: student[2]! });
-	assert.equal(inUnitedStates(row), false);
-	assert.equal(row.status, 'expired');
-	assert.equal(row.compensation, null);
-	assert.equal(row.compensationText, null);
-	assert.deepEqual(row.fields, [{ slug: 'business', name: 'Business' }]);
-});
-
-test('normalizes a recent-graduate posting into New Grad, remote anywhere in the United States', () => {
-	const row = normalize({ kind: 'new-grad', item: graduates[0]! });
-	assert.deepEqual(row.category, { slug: 'new-grad', name: 'New Grad' });
-	assert.equal(row.workMode, 'remote');
-	assert.deepEqual(row.locations, [{ city: null, stateRegion: null, country: 'United States', countryCode: 'US' }]);
-	assert.deepEqual(row.fields, [{ slug: 'computer-science', name: 'Computer Science' }]);
-	assert.deepEqual(row.organization, { name: 'Veterans Health Administration', slug: 'veterans-health-administration' });
-	assert.deepEqual(row.educationLevels, ['Bachelor', 'Master']);
+test('stores no structured pay without compensation, and maps a series group with no field to none', () => {
+	const job = byId('889011200').MatchedObjectDescriptor as Record<string, unknown>;
+	const unpaid = normalize({ kind: 'new-grad', item: { ...byId('889011200'), MatchedObjectDescriptor: {
+		...job, PositionRemuneration: [{ MinimumRange: '0', MaximumRange: '0', RateIntervalCode: 'WC', Description: 'Without Compensation' }],
+	} } });
+	assert.equal(unpaid.compensation, null);
+	assert.equal(unpaid.compensationText, 'Without Compensation');
+	// Series 0110 (Economist) is in group 01, social science.
+	assert.deepEqual(unpaid.fields, []);
 });
 
 test('rejects a posting with no id, no title or a URL that is not http(s)', () => {
-	const job = student[0]!.MatchedObjectDescriptor as Record<string, unknown>;
-	assert.throws(() => normalize({ kind: 'internship', item: { ...student[0]!, MatchedObjectId: '' } }), /missing its MatchedObjectId/);
-	assert.throws(() => normalize({ kind: 'internship', item: { ...student[0]!, MatchedObjectDescriptor: { ...job, PositionTitle: ' ' } } }), /900001 is missing its title/);
-	assert.throws(() => normalize({ kind: 'internship', item: { ...student[0]!, MatchedObjectDescriptor: { ...job, ApplyURI: ['javascript:alert(1)'] } } }), /invalid url/);
-	assert.throws(() => normalize({ kind: 'internship', item: { ...student[0]!, MatchedObjectDescriptor: { ...job, PositionURI: undefined } } }), /invalid url/);
+	const item = byId('893042500');
+	const job = item.MatchedObjectDescriptor as Record<string, unknown>;
+	assert.throws(() => normalize({ kind: 'internship', item: { ...item, MatchedObjectId: '' } }), /missing its MatchedObjectId/);
+	assert.throws(() => normalize({ kind: 'internship', item: { ...item, MatchedObjectDescriptor: { ...job, PositionTitle: ' ' } } }), /893042500 is missing its title/);
+	assert.throws(() => normalize({ kind: 'internship', item: { ...item, MatchedObjectDescriptor: { ...job, ApplyURI: ['javascript:alert(1)'] } } }), /invalid url/);
+	assert.throws(() => normalize({ kind: 'internship', item: { ...item, MatchedObjectDescriptor: { ...job, PositionURI: undefined } } }), /invalid url/);
 });
 
 test('loadOpportunities links a USAJOBS posting to its agency, place, field, education levels and pay', async () => {
 	const calls: unknown[] = [];
 	const store: OpportunityStore = {
 		async ensureOrganization(organization) { calls.push(['org', organization]); return { id: 'org-1', name: organization.name }; },
-		async upsert(record, _now, organizationId) { calls.push(['upsert', record.externalId, record.applicationDeadline?.toISOString(), organizationId]); return { id: 'opp-1', inserted: true }; },
+		async upsert(record, _now, organizationId) { calls.push(['upsert', record.externalId, record.applicationDeadline?.toISOString(), record.workMode, organizationId]); return { id: 'opp-1', inserted: true }; },
 		async attachCategory(id, category) { calls.push(['category', id, category.slug]); },
 		async replaceLocations(id, locations) { calls.push(['locations', id, locations.map(place => place.city)]); },
 		async replaceFields(id, fields) { calls.push(['fields', id, fields.map(field => field.slug)]); },
@@ -181,15 +214,15 @@ test('loadOpportunities links a USAJOBS posting to its agency, place, field, edu
 		async applyDuplicateLinks() {},
 	};
 
-	assert.deepEqual(await loadOpportunities('usajobs', [normalize({ kind: 'internship', item: student[0]! })], store, NOW), { inserted: 1, updated: 0, failed: 0 });
+	assert.deepEqual(await loadOpportunities('usajobs', [normalize({ kind: 'new-grad', item: byId('887073900') })], store, NOW), { inserted: 1, updated: 0, failed: 0 });
 	assert.deepEqual(calls, [
-		['org', { name: 'Naval Sea Systems Command', slug: 'naval-sea-systems-command' }],
-		['upsert', '900001', '2026-12-15T23:59:59.999Z', 'org-1'],
-		['category', 'opp-1', 'internship'],
-		['locations', 'opp-1', ['Philadelphia']],
-		['fields', 'opp-1', ['engineering']],
+		['org', { name: 'Air Force Civilian Career Training', slug: 'air-force-civilian-career-training' }],
+		['upsert', '887073900', '2027-09-30T23:59:59.999Z', 'onsite', 'org-1'],
+		['category', 'opp-1', 'new-grad'],
+		['locations', 'opp-1', ['Maxwell AFB', 'Davis Monthan AFB', 'Edwards AFB']],
+		['fields', 'opp-1', ['computer-science']],
 		['education', 'opp-1', ['Bachelor']],
-		['pay', 'opp-1', '$18.15–$20.37/hour'],
+		['pay', 'opp-1', '$57,331–$93,549/year'],
 		['expire', 'usajobs'],
 	]);
 });

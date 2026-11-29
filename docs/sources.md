@@ -214,19 +214,21 @@ The role check dropped 2 of the 400 rows that the first rule kept ("Program Mana
 
 - **Source name:** `usajobs`
 
-- **Run:** `npm run ingest -w @radar/ingestion -- usajobs [--max-results=N]`. One run reads the hiring path for students and then the one for recent graduates. `--max-results` caps the postings the run keeps from each path, before the United States filter. In the summary line, `fetched` counts the postings of both paths, with a posting that both paths return counted once.
+- **Run:** `npm run ingest -w @radar/ingestion -- usajobs [--max-results=N]`. One run reads the hiring path for students and then the one for recent graduates. `--max-results` caps the postings the run keeps from each path, before the United States filter. In the summary line, `fetched` counts the postings of both paths below the grade limit, with a posting that both paths return counted once.
 
 - **URL:** `GET https://data.usajobs.gov/api/Search?HiringPath=<student|graduates>&Fields=Full&ResultsPerPage=500&Page=<n>`. Docs: <https://developer.usajobs.gov/api-reference/get-api-search>. The Search API returns only announcements that are open now.
 
 - **Access Method:** `politeFetch` with the three headers the API requires: `Host: data.usajobs.gov`, `User-Agent` set to the email address the key was issued to, and `Authorization-Key` set to the key. The key and the address come from `USAJOBS_API_KEY` and `USAJOBS_USER_AGENT` in the repository-root `.env` (see `.env.example`). The command stops with an error that names the missing variable when one of them is empty. Neither value goes into a log line or into the repository.
 
-- **Rate Limit:** the docs allow up to 500 rows per page and 10,000 rows per query, and they give no request rate. The source asks for 500 rows per page and stops a path at its last page or at 10,000 rows. It sends at most one request per second and retries once on HTTP 429, a 5xx status or a network error.
+- **Rate Limit:** the docs allow up to 500 rows per page and 10,000 rows per query, and they give no request rate. The source asks for 500 rows per page and stops a path at its last page or at 10,000 rows. It sends at most one request per second and retries once on HTTP 429, a 5xx status or a network error. A full run was two requests on 2026-11-28, because each path had fewer than 500 postings. With `Fields=Full`, the `student` response was 2.9 MB for 125 postings.
 
 - **Terms:** the USAJOBS API Terms of Service (<https://developer.usajobs.gov/APIRequest/>) say: "Public Data may be copied, stored, reformatted, adapted, analyzed, published, redistributed, and used for lawful commercial or noncommercial purposes. Prior OPM approval is not required." The same terms forbid us to "falsely represent that a product or service is operated, sponsored, approved, or endorsed by OPM or another federal agency," or to use an official seal or logo. The app must never suggest that OPM endorses it. OPM also asks users to name USAJOBS as the source, to link to the official announcement, to show the date the data was retrieved, and to say that an unofficial product is not operated or endorsed by OPM. Applicants must apply as the announcement says, so the app links to the announcement and takes no application itself.
 
-- **Category:** the hiring path decides the category. The `student` path gives Internship, and the `graduates` path gives New Grad. When both paths return a posting, it loads once, as an internship. The shared role check (`studentRole`) does not run on this source. Federal titles often have no student word ("Student Trainee (Engineering)", "IT Specialist"), and the hiring path already marks each posting as a student or recent-graduate job. We made this choice from the docs, before reading any live response.
+- **Category:** Internship or New Grad, from the hiring path. A posting that only the `student` path returns is an internship, and one that only the `graduates` path returns is New Grad. A posting that both paths return (59 of 163 in the check) is an internship when its `PositionOfferingType` code is 15328, and New Grad otherwise. The docs do not name the codes. In the check, the 15328 postings were internships by their own words ("This is a Pathways Indefinite Internship position", SURF, a Scholarship for Service internship), and the others were permanent jobs and law clerk appointments.
+  - Grade limit: the source leaves out a posting whose `UserArea.Details.LowGrade` is 12 or more. Both paths also return supervisory and clinical jobs at GS-12 and GS-13 ("Supervisory Supply Management Specialist", "Dentist (Pediatric)", "VCS - Canteen Chief"). A volunteer post has grade `0` and a pay band has a letter (`G`), and both stay. The limit also drops two LL.M. law clerk programs at GS-12.
+  - The shared role check (`studentRole`) does not run on this source. It would drop 132 of the 153 rows the source keeps, because federal titles rarely carry a student word ("Computer Scientist", "Logistics Management Specialist", "STUDENT TRAINEE"). The hiring path already marks each posting as one for students or recent graduates.
 
-- **Country:** United States only, with the rule of the ATS boards (`inUnitedStates`). A posting loads when at least one of its duty stations is in the United States. A posting with only stations abroad is left out. A posting at stations in the United States and abroad keeps all of them.
+- **Country:** United States only, with the rule of the ATS boards (`inUnitedStates`). A posting loads when at least one of its duty stations is in the United States, and it keeps its stations abroad too. USAJOBS gives `CountryCode: "United States"` for Puerto Rico, Guam, the U.S. Virgin Islands, American Samoa and the Northern Mariana Islands, so they count as the United States. Puerto Rico keeps its name as the state, and the other territories have no state. No posting in the check had only stations abroad.
 
 - **Field Mapping** (`normalizeUsajobs` in `src/pipeline/normalize.ts`; every key is under `MatchedObjectDescriptor` unless the table says otherwise):
 
@@ -234,31 +236,51 @@ The role check dropped 2 of the 400 rows that the first rule kept ("Program Mana
 | -------------- | -------------- |
 | externalId | `MatchedObjectId`, the control number of the announcement |
 | title | `PositionTitle` |
-| description | `UserArea.Details.JobSummary`, `UserArea.Details.MajorDuties`, `QualificationSummary` and `UserArea.Details.Education`, joined |
-| applicationUrl | the first `ApplyURI`, or `PositionURI` when there is none |
-| sourceUrl | `PositionURI` |
+| description | `UserArea.Details.JobSummary`, each of `UserArea.Details.MajorDuties`, `QualificationSummary` and `UserArea.Details.Education`, joined |
+| applicationUrl and sourceUrl | `PositionURI` (`ApplyURI` held the same URL) |
 | applicationDeadline | the day of `ApplicationCloseDate` |
-| postedAt | `PublicationStartDate` |
+| postedAt | the day of `PublicationStartDate` |
 | organization | `OrganizationName`, or `DepartmentName` when it is empty |
 | location | each entry of `PositionLocation` |
-| workMode | `remote` when `UserArea.Details.RemoteIndicator` is `true`, otherwise `null` |
+| workMode | `UserArea.Details.RemoteIndicator` and `UserArea.Details.TeleworkEligible` |
 | compensation | the first `PositionRemuneration` entry |
 | fields | the occupational series in `JobCategory[].Code` |
 | educationLevels | `QualificationSummary` and `UserArea.Details.Education` |
 
   - `summary` is `null`. `status` is `active` unless the deadline has passed.
   - `description` holds the same 1,000-character preview as the other job sources.
-  - `sourceUrl` is the announcement page on usajobs.gov. `applicationUrl` is the same page with `PostingChannelID=RESTAPI`, the value USAJOBS adds to the links of API users so that it can see where applicants come from. The source skips a posting whose URL is not http(s), or that has no id or title.
-  - `applicationDeadline` is the end of the closing day in UTC, as for the other sources. An announcement usually closes at 11:59 PM Eastern Time, so the stored deadline is a few hours earlier than the real one.
+  - `applicationUrl` and `sourceUrl` are the announcement page on usajobs.gov. The API writes it as `https://www.usajobs.gov:443/job/<id>`, and the source stores it without the `:443`. The docs show an `ApplyURI` with `PostingChannelID=RESTAPI`, but in the check it was the same URL as `PositionURI` in every posting. The source skips a posting whose URL is not http(s), or that has no id or title.
+  - `applicationDeadline` and `postedAt`: the API writes dates with no time zone ("2027-01-13T23:59:59.9970"), so the source reads only the day. The deadline is the end of that day in UTC, as for the other sources, and `postedAt` is the start of it. The announcements say they close at 11:59 PM Eastern Time ("must be submitted by 11:59 PM (ET)"), so the stored deadline is a few hours earlier than the real one.
   - `organization` is the hiring agency ("Veterans Health Administration"), not the department above it ("Department of Veterans Affairs"). A department holds thousands of postings, and the agency is the name the announcement shows.
-  - `location`: `CountryCode` and `CountrySubDivisionCode` are names ("United States", "California"). The city is the last part of `CityName` that is not the state or the country ("Point Loma Complex, San Diego, California" gives San Diego). When `PositionLocationDisplay` says "Multiple Locations", the source does not read that label. It keeps every entry of `PositionLocation` as its own location. "Anywhere in the U.S. (remote job)" gives the United States with no city.
-  - `workMode`: `RemoteIndicator` is a search filter in the docs, and the response schema in the docs does not list it. A posting without the key gets no work mode.
-  - `compensation`: `MinimumRange` and `MaximumRange` in US dollars, with `RateIntervalCode` `PA` as a year, `PM` as a month, `PD` as a day and `PH` as an hour. Any other code, such as `WC` (without compensation), stores no pay.
-  - `fields`: the first two digits of the series name its OPM group. A group maps to a seeded field only when all its series sit in that field: 02, 03, 05, 11 and 20 to Business, 04 and 13 to Science, 06 to Healthcare, 08 to Engineering, 09 and 12 to Legal, 15 to Data Science, 17 to Education, 18 to Public Safety, and 22 to Computer Science. Series 1550 is Computer Science, 0185 is Social Services, and 2500 and up (the trade and labor jobs of the Federal Wage System) are Skilled Trades. The other groups give no field, for example 01 (social science) and 10 (information and arts). A Pathways student trainee series ends in 99 and is in its group ("0899" is Engineering).
-  - `educationLevels` use the shared rule (`educationLevelsIn`).
+  - `location`: `CountryCode` and `CountrySubDivisionCode` are names ("United States", "California"). The city is the last part of `CityName` that is not the state or the country: "Pentagon, Arlington, Virginia" gives Arlington. When `PositionLocationDisplay` says "Multiple Locations" (135 of 222 postings in the check), the source does not read that label. It keeps every entry of `PositionLocation` as its own location. One FAA posting lists 1,176 stations. "Anywhere in the U.S. (remote job), United States" gives the United States with no city. Known wrong reads: "Saipan, Mariana Island, Northern Mariana Islands" gives the city "Mariana Island", and "Pearl Harbor Naval Base, Oahu, Hawaii" gives "Oahu".
+  - `workMode`: `remote` when `RemoteIndicator` is `true`, `hybrid` when `TeleworkEligible` is `true` (some days at home, the rest at the duty station), and `onsite` when both are `false`. Every posting in the check had both keys. A posting without them gets no work mode.
+  - `compensation`: `MinimumRange` and `MaximumRange` in US dollars, with `RateIntervalCode` `PA` as a year, `PM` as a month, `PD` as a day and `PH` as an hour. Two other codes came up in the check: `WC` "Without Compensation" (14 volunteer posts) and `ST` "Student Stipend Paid" (2 SURF fellowships). For those, the source stores the `Description` text and no amounts.
+  - `fields`: the first two digits of the series name its OPM group. A group maps to a seeded field only when all its series sit in that field: 02, 03, 05, 11 and 20 to Business, 04 and 13 to Science, 06 to Healthcare, 08 to Engineering, 09 and 12 to Legal, 15 to Data Science, 17 to Education, 18 to Public Safety, and 22 to Computer Science. Series 1550 is Computer Science, 0185 is Social Services, and 2500 and up (the trade and labor jobs of the Federal Wage System) are Skilled Trades. The other groups give no field, for example 00 (miscellaneous), 01 (social science, which holds economists) and 10 (information and arts). A Pathways student trainee series ends in 99 and is in its group ("0899" is Engineering).
+  - `educationLevels` use the shared rule (`educationLevelsIn`). A federal qualification text gives the education for each grade of the posting, for example "To qualify for a GS-07: Completion of 1 full year of graduate level education, or bachelor's degree with Superior academic Achievement", so most rows get several levels.
 
 - **Dedup Strategy:** `MatchedObjectId` as `external_id`. A posting that both hiring paths return loads once. The loader then runs the cross-source dedupe (see "Duplicate listings" in `docs/data-model.md`).
 
 - **Refresh:** no schedule yet. The source has no closing step like the one of the ATS boards. Every posting has a closing date, and the loader marks a row `expired` when that date has passed. An announcement that an agency cancels before its closing date stays `active` until that date.
 
-- **Coverage:** not checked. The tests use a fixture built from the field names and the example in the docs (`test/fixtures/usajobs-search.json`), not a live response.
+### Coverage (checked 2026-11-28)
+
+The fetcher and the normalizer ran over one live response from each hiring path, read on 2026-11-28 with two requests. The check wrote nothing to a database, and no live response is in the repository. The test fixture (`test/fixtures/usajobs-search.json`) holds 8 of these postings, cut to the keys the source reads.
+
+| | Count |
+| -------------- | -------------- |
+| `student` path (`SearchResultCountAll`) | 125 |
+| `graduates` path (`SearchResultCountAll`) | 97 |
+| unique postings / in both paths | 163 / 59 |
+| left out: grade 12 or more | 10 |
+| left out: no duty station in the United States | 0 |
+| kept, in the United States | 153 |
+| internship / new grad | 104 / 49 |
+| deadline | 153 (100%) |
+| pay with amounts / pay as text only | 137 (89.5%) / 16 |
+| work mode: onsite / hybrid / remote | 121 / 30 / 2 |
+| a location / a US location | 153 (100%) / 153 (100%) |
+| a US location with a city and a state | 150 (98%) |
+| education levels | 139 (90.8%) |
+| field | 125 (81.7%) |
+
+The rows from "internship / new grad" down count the 153 kept rows. Every kept row had a title, a description, a posting date and an organization, and none failed to normalize. The 153 rows hold 2,690 locations.
