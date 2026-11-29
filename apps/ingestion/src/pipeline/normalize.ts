@@ -132,7 +132,8 @@ const JOB_CATEGORIES = {
 	'new-grad': { slug: 'new-grad', name: 'New Grad' },
 } as const;
 
-// Freehire job categories (enrichment.category) per seeded field; only `other` gets no field.
+// Freehire job categories (enrichment.category) per seeded field. `other`, `design` and `support` get no field: most
+// `design` hits are engineering design jobs, and most `support` hits are internships with "Support" in the title.
 const FREEHIRE_FIELD_CATEGORIES: Record<string, string> = {
 	'Computer Science': 'software_engineering backend frontend fullstack mobile devops sre network_engineering system_administration it_support qa security blockchain architecture developer_relations ai_engineering',
 	'Data Science': 'data_engineering data_science data_analytics ml_ai',
@@ -140,13 +141,12 @@ const FREEHIRE_FIELD_CATEGORIES: Record<string, string> = {
 	Business: 'product project_management marketing sales business_analysis solutions_engineering customer_success recruiting hr finance operations management administration logistics',
 	Healthcare: 'healthcare',
 	// No field fits creative, technical_writing or personal_services well; each sits with its nearest group.
-	Design: 'design creative technical_writing',
+	Design: 'creative technical_writing',
 	Education: 'education',
 	Science: 'science',
 	Legal: 'legal',
 	'Skilled Trades': 'skilled_trades',
 	'Hospitality and Retail': 'hospitality retail personal_services',
-	'Customer Support': 'support',
 	'Social Services': 'social_services',
 	'Public Safety': 'public_safety',
 };

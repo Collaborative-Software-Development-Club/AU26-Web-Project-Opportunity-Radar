@@ -242,16 +242,19 @@ test('falls back to country-only locations when cities are missing or span count
 	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, cities: [], countries: [] } }).locations, []);
 });
 
-test('maps the job category to a seeded field, and other or missing categories to no field', () => {
+test('maps the job category to a seeded field, and other, design, support or missing categories to no field', () => {
 	const job = jobs[4]!;
 	const withCategory = (category: unknown) => normalizeFreehire({ kind: 'internship', job: { ...job, enrichment: { ...(job.enrichment as object), category } } }).fields;
 	assert.deepEqual(normalizeFreehire({ kind: 'internship', job }).fields, [{ slug: 'business', name: 'Business' }]);
 	assert.deepEqual(withCategory('healthcare'), [{ slug: 'healthcare', name: 'Healthcare' }]);
 	assert.deepEqual(withCategory('ml_ai'), [{ slug: 'data-science', name: 'Data Science' }]);
-	assert.deepEqual(withCategory('support'), [{ slug: 'customer-support', name: 'Customer Support' }]);
 	assert.deepEqual(withCategory('personal_services'), [{ slug: 'hospitality-and-retail', name: 'Hospitality and Retail' }]);
 	assert.deepEqual(withCategory('technical_writing'), [{ slug: 'design', name: 'Design' }]);
+	assert.deepEqual(withCategory('creative'), [{ slug: 'design', name: 'Design' }]);
 	assert.deepEqual(withCategory('other'), []);
+	// Freehire files engineering design jobs under design, and internships with "Support" in the title under support.
+	assert.deepEqual(withCategory('design'), []);
+	assert.deepEqual(withCategory('support'), []);
 	assert.deepEqual(withCategory(undefined), []);
 	assert.deepEqual(normalizeFreehire({ kind: 'internship', job: { ...job, enrichment: undefined } }).fields, []);
 });
