@@ -117,6 +117,16 @@ test('reads both paths of the real responses, drops a GS-13 job and files a post
 	assert.ok(entryGrade(byId('889003500')) && entryGrade(byId('864894100')));
 });
 
+test('keeps a law clerk program at GS-12 and still drops other titles at GS-12', () => {
+	const atGrade = (PositionTitle: string, LowGrade: string) =>
+		entryGrade({ MatchedObjectDescriptor: { PositionTitle, UserArea: { Details: { LowGrade } } } });
+	// The titles of 886748600 and 886648400 in the live sample.
+	assert.equal(atGrade('Honors Program Law Clerk (LL.M. Students)', '12'), true);
+	assert.equal(atGrade('Honors Program Law Clerk (Non-Tax) (LL.M. Students)', '12'), true);
+	assert.equal(atGrade('Supervisory Facility Operations Specialist', '12'), false);
+	assert.equal(atGrade('Health Care Education Specialist', '12'), false);
+});
+
 test('normalizes a real student posting into an internship with its deadline, pay, places, field and work mode', () => {
 	const row = normalize({ kind: 'internship', item: byId('893042500') });
 	assert.deepEqual({ ...row, description: row.description?.slice(0, 60) }, {

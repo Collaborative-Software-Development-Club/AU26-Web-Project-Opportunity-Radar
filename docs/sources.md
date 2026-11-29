@@ -214,7 +214,7 @@ The role check dropped 2 of the 400 rows that the first rule kept ("Program Mana
 
 - **Source name:** `usajobs`
 
-- **Run:** `npm run ingest -w @radar/ingestion -- usajobs [--max-results=N]`. One run reads the hiring path for students and then the one for recent graduates. `--max-results` caps the postings the run keeps from each path, before the United States filter. In the summary line, `fetched` counts the postings of both paths below the grade limit, with a posting that both paths return counted once.
+- **Run:** `npm run ingest -w @radar/ingestion -- usajobs [--max-results=N]`. One run reads the hiring path for students and then the one for recent graduates. `--max-results` caps the postings the run keeps from each path, before the United States filter. In the summary line, `fetched` counts the postings of both paths that pass the grade limit, with a posting that both paths return counted once.
 
 - **URL:** `GET https://data.usajobs.gov/api/Search?HiringPath=<student|graduates>&Fields=Full&ResultsPerPage=500&Page=<n>`. Docs: <https://developer.usajobs.gov/api-reference/get-api-search>. The Search API returns only announcements that are open now.
 
@@ -224,9 +224,9 @@ The role check dropped 2 of the 400 rows that the first rule kept ("Program Mana
 
 - **Terms:** the USAJOBS API Terms of Service (<https://developer.usajobs.gov/APIRequest/>) say: "Public Data may be copied, stored, reformatted, adapted, analyzed, published, redistributed, and used for lawful commercial or noncommercial purposes. Prior OPM approval is not required." The same terms forbid us to "falsely represent that a product or service is operated, sponsored, approved, or endorsed by OPM or another federal agency," or to use an official seal or logo. The app must never suggest that OPM endorses it. OPM also asks users to name USAJOBS as the source, to link to the official announcement, to show the date the data was retrieved, and to say that an unofficial product is not operated or endorsed by OPM. Applicants must apply as the announcement says, so the app links to the announcement and takes no application itself.
 
-- **Category:** Internship or New Grad, from the hiring path. A posting that only the `student` path returns is an internship, and one that only the `graduates` path returns is New Grad. A posting that both paths return (59 of 163 in the check) is an internship when its `PositionOfferingType` code is 15328, and New Grad otherwise. The docs do not name the codes. In the check, the 15328 postings were internships by their own words ("This is a Pathways Indefinite Internship position", SURF, a Scholarship for Service internship), and the others were permanent jobs and law clerk appointments.
-  - Grade limit: the source leaves out a posting whose `UserArea.Details.LowGrade` is 12 or more. Both paths also return supervisory and clinical jobs at GS-12 and GS-13 ("Supervisory Supply Management Specialist", "Dentist (Pediatric)", "VCS - Canteen Chief"). A volunteer post has grade `0` and a pay band has a letter (`G`), and both stay. The limit also drops two LL.M. law clerk programs at GS-12.
-  - The shared role check (`studentRole`) does not run on this source. It would drop 132 of the 153 rows the source keeps, because federal titles rarely carry a student word ("Computer Scientist", "Logistics Management Specialist", "STUDENT TRAINEE"). The hiring path already marks each posting as one for students or recent graduates.
+- **Category:** Internship or New Grad, from the hiring path. A posting that only the `student` path returns is an internship, and one that only the `graduates` path returns is New Grad. A posting that both paths return (59 of 163 in the check) is an internship when its `PositionOfferingType` code is 15328, and New Grad otherwise. The code list `GET https://data.usajobs.gov/api/codelist/positionofferingtypes` names 15328 "Internships" (checked 2026-11-28). It answered with the three headers of the Search API, and a request without them got HTTP 403. The 15328 postings in the check were internships by their own words too ("This is a Pathways Indefinite Internship position", SURF, a Scholarship for Service internship). The others were permanent jobs (15317, "Permanent") and law clerk appointments (15318, "Temporary").
+  - Grade limit: the source leaves out a posting whose `UserArea.Details.LowGrade` is 12 or more. Both paths also return supervisory and clinical jobs at GS-12 and GS-13 ("Supervisory Supply Management Specialist", "Dentist (Pediatric)", "VCS - Canteen Chief"). A volunteer post has grade `0` and a pay band has a letter (`G`), and both stay. A title with "law clerk" in it stays at any grade, because the honors programs for LL.M. students start at GS-12 ("Honors Program Law Clerk (LL.M. Students)").
+  - The shared role check (`studentRole`) does not run on this source. It would drop 134 of the 155 rows the source keeps, because federal titles rarely carry a student word ("Computer Scientist", "Logistics Management Specialist", "STUDENT TRAINEE"). The hiring path already marks each posting as one for students or recent graduates.
 
 - **Country:** United States only, with the rule of the ATS boards (`inUnitedStates`). A posting loads when at least one of its duty stations is in the United States, and it keeps its stations abroad too. USAJOBS gives `CountryCode: "United States"` for Puerto Rico, Guam, the U.S. Virgin Islands, American Samoa and the Northern Mariana Islands, so they count as the United States. Puerto Rico keeps its name as the state, and the other territories have no state. No posting in the check had only stations abroad.
 
@@ -264,23 +264,23 @@ The role check dropped 2 of the 400 rows that the first rule kept ("Program Mana
 
 ### Coverage (checked 2026-11-28)
 
-The fetcher and the normalizer ran over one live response from each hiring path, read on 2026-11-28 with two requests. The check wrote nothing to a database, and no live response is in the repository. The test fixture (`test/fixtures/usajobs-search.json`) holds 8 of these postings, cut to the keys the source reads.
+The fetcher and the normalizer ran over one live response from each hiring path, read on 2026-11-28 with two requests. The counts below are from a second run over the same responses, after the law clerk exemption. The check wrote nothing to a database, and no live response is in the repository. The test fixture (`test/fixtures/usajobs-search.json`) holds 8 of these postings, cut to the keys the source reads.
 
 | | Count |
 | -------------- | -------------- |
 | `student` path (`SearchResultCountAll`) | 125 |
 | `graduates` path (`SearchResultCountAll`) | 97 |
 | unique postings / in both paths | 163 / 59 |
-| left out: grade 12 or more | 10 |
+| left out: grade 12 or more | 8 |
 | left out: no duty station in the United States | 0 |
-| kept, in the United States | 153 |
-| internship / new grad | 104 / 49 |
-| deadline | 153 (100%) |
-| pay with amounts / pay as text only | 137 (89.5%) / 16 |
-| work mode: onsite / hybrid / remote | 121 / 30 / 2 |
-| a location / a US location | 153 (100%) / 153 (100%) |
-| a US location with a city and a state | 150 (98%) |
-| education levels | 139 (90.8%) |
-| field | 125 (81.7%) |
+| kept, in the United States | 155 |
+| internship / new grad | 104 / 51 |
+| deadline | 155 (100%) |
+| pay with amounts / pay as text only | 139 (89.7%) / 16 |
+| work mode: onsite / hybrid / remote | 121 / 32 / 2 |
+| a location / a US location | 155 (100%) / 155 (100%) |
+| a US location with a city and a state | 152 (98%) |
+| education levels | 141 (91.0%) |
+| field | 127 (81.9%) |
 
-The rows from "internship / new grad" down count the 153 kept rows. Every kept row had a title, a description, a posting date and an organization, and none failed to normalize. The 153 rows hold 2,690 locations.
+The rows from "internship / new grad" down count the 155 kept rows. Every kept row had a title, a description, a posting date and an organization, and none failed to normalize. The 155 rows hold 2,743 locations.

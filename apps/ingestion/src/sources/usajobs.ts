@@ -9,20 +9,25 @@ const MAX_ROWS = 10_000;
 
 export type UsajobsKind = StudentRole;
 // The hiring path decides the category. A posting open to both paths is an internship only when its offering type is
-// 15328, the type of the internships in the sample ("Pathways Indefinite Internship", SURF); otherwise it is a job for graduates.
+// 15328, "Internships" in the code list (/api/codelist/positionofferingtypes); otherwise it is a job for graduates.
 export const USAJOBS_HIRING_PATHS: Record<UsajobsKind, string> = { internship: 'student', 'new-grad': 'graduates' };
 const INTERNSHIP_OFFERING_TYPE = '15328';
-// Both paths also return supervisory and clinical jobs at GS-12 and GS-13; a grade of 12 or more is not an entry role.
+// Both paths also return supervisory and clinical jobs at GS-12 and GS-13; a grade of 12 or more is not an entry role,
+// except a law clerk program: the honors programs for LL.M. students start at GS-12.
 const MAX_LOW_GRADE = 11;
+const LAW_CLERK = /\blaw clerk\b/i;
 
 // One entry of SearchResult.SearchResultItems; normalizeUsajobs reads the keys.
 export type UsajobsItem = { MatchedObjectId?: unknown; MatchedObjectDescriptor?: unknown; [key: string]: unknown };
 export type UsajobsRecord = { kind: UsajobsKind; item: UsajobsItem };
-type Descriptor = { PositionOfferingType?: { Code?: unknown }[]; UserArea?: { Details?: { LowGrade?: unknown } } };
+type Descriptor = {
+	PositionTitle?: unknown; PositionOfferingType?: { Code?: unknown }[]; UserArea?: { Details?: { LowGrade?: unknown } };
+};
 const descriptor = (item: UsajobsItem) => (item.MatchedObjectDescriptor ?? {}) as Descriptor;
 
 // The lowest grade is a number ("7", "07") on the GS-like scales; volunteer posts give "0" and pay bands give letters ("G").
-export const entryGrade = (item: UsajobsItem): boolean => !(Number(descriptor(item).UserArea?.Details?.LowGrade) > MAX_LOW_GRADE);
+export const entryGrade = (item: UsajobsItem): boolean => !(Number(descriptor(item).UserArea?.Details?.LowGrade) > MAX_LOW_GRADE)
+	|| LAW_CLERK.test(String(descriptor(item).PositionTitle ?? ''));
 export type UsajobsCredentials = { apiKey: string; userAgent: string };
 
 type UsajobsSearchResponse = { SearchResult?: { SearchResultCountAll?: unknown; SearchResultItems?: unknown } };
