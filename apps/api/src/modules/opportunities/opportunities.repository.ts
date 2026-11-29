@@ -5,7 +5,7 @@ import {
   and, asc, count, eq, exists, ilike, inArray, isNull, or, sql, type AnyColumn, type SQL,
 } from 'drizzle-orm';
 import {
-  categories, db, locations, opportunities, opportunityCategories,
+  categories, db, locations, opportunities, opportunityCategories, organizations,
   opportunityCompensation, opportunityEducationLevels, opportunityFields, opportunityLocations,
 } from '@radar/database';
 import {
@@ -74,6 +74,11 @@ function locationFilter(place: string): SQL {
     )));
 }
 
+// An opportunity with no organization fails this subquery and still matches by title or summary.
+function organizationNameFilter(pattern: string): SQL {
+  return exists(db.select({ matched: sql`1` }).from(organizations)
+    .where(and(eq(organizations.id, opportunities.organizationId), ilike(organizations.name, pattern))));
+}
 
 function unexpiredFilter(): SQL {
   const deadline = opportunities.applicationDeadline;
@@ -141,7 +146,9 @@ function filtersFor(
   if (q) {
     const pattern = `%${likeLiteral(q)}%`;
     // summary is nullable; a NULL summary simply fails to match instead of excluding the row.
-    filters.push(or(ilike(opportunities.title, pattern), ilike(opportunities.summary, pattern)));
+    filters.push(or(
+      ilike(opportunities.title, pattern), ilike(opportunities.summary, pattern), organizationNameFilter(pattern),
+    ));
   }
   if (category) filters.push(categoryFilter(category));
   if (location) filters.push(locationFilter(location));

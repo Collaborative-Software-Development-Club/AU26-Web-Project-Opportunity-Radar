@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, test } from 'node:test';
+import { neonConfig } from '@neondatabase/serverless';
 import express from 'express';
 import { HttpError } from '../src/lib/http-error';
 import { errorHandler } from '../src/middleware/error-handler';
@@ -129,9 +130,9 @@ app.use('/api/opportunities', createOpportunitiesRouter({
         && (!query.organizationId || base.organizationId === query.organizationId)
         && (!query.sourceName || base.sourceName === query.sourceName)
         && (!query.workMode || base.workMode === query.workMode)
-        // Mirrors the ILIKE '%q%' pair, including a null summary failing to match rather than excluding.
-        && (!term || base.title.toLowerCase().includes(term)
-          || (base.summary?.toLowerCase().includes(term) ?? false))
+        // Mirrors the three ILIKE '%q%' matches: a null summary or no organization fails to match rather than excluding.
+        && (!term || [base.title, base.summary, base.organizationId === ORGANIZATION.id ? ORGANIZATION.name : null]
+          .some(text => text?.toLowerCase().includes(term)))
         && (!query.category || relations.categoryIds
           .some(id => CATEGORIES[id as keyof typeof CATEGORIES]?.slug === query.category))
         && (!place || relations.locationIds.some(id => {
@@ -398,6 +399,29 @@ test('search and filters combine with AND and the total matches the filtered row
   assert.equal((await listing(`${scoped}&location=ohio`)).pagination.total, 2);
 });
 
+test('search matches the organization name as well as the title, and % and _ match literally', async () => {
+  const sourceName = `organization-${randomUUID()}`;
+  storeFor(sourceName, { title: 'Research Assistant', organizationId: ORGANIZATION.id });
+  // No organization, so only the title can match.
+  storeFor(sourceName, { title: 'Campus Lab Technician' });
+  for (const title of ['100% Remote Internship', '1000 Remote Internships', 'Data_Science Intern', 'Data Science Intern']) {
+    storeFor(sourceName, { title });
+  }
+
+  for (const [q, titles] of [
+    // Only the organization, Demo Campus Lab, holds this text.
+    ['demo%20campus', ['Research Assistant']],
+    ['research', ['Research Assistant']],
+    ['campus%20lab', ['Campus Lab Technician', 'Research Assistant']],
+    ['100%25', ['100% Remote Internship']],
+    ['data_science', ['Data_Science Intern']],
+  ] as const) {
+    const body = await listing(`sourceName=${sourceName}&q=${q}`);
+    assert.deepEqual(body.data.map(row => row.title).sort(), titles, q);
+    assert.equal(body.pagination.total, titles.length, q);
+  }
+});
+
 test('an unknown category slug or location returns an empty page, not an error', async () => {
   const sourceName = `unknown-${randomUUID()}`;
   storeFor(sourceName, { title: 'Campus Internship' }, { categoryIds: [1], locationIds: [COLUMBUS.id] });
@@ -442,6 +466,27 @@ test('the parsed query reaches the repository exactly as validated', async () =>
     category: 'internship', location: 'Columbus', workMode: 'remote',
     sort: 'newest', includeExpired: false,
   });
+});
+
+test('the real search SQL escapes q and matches the organization name in both the page and the count', async t => {
+  // The fake above stands in for the SQL, so run the real Drizzle/Neon query generation without a database.
+  process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/opportunities_test';
+  const { opportunitiesRepository } = await import('../src/modules/opportunities/opportunities.repository');
+  const requests: { query: string; params: unknown[] }[] = [];
+  const previousFetch = neonConfig.fetchFunction;
+  t.after(() => { neonConfig.fetchFunction = previousFetch; });
+  neonConfig.fetchFunction = async (_url: RequestInfo | URL, init?: RequestInit) => {
+    requests.push(JSON.parse(init!.body as string));
+    return new Response(JSON.stringify({ fields: [], rows: [], rowCount: 0, command: 'SELECT' }));
+  };
+
+  await opportunitiesRepository.list({ limit: 20, offset: 0, q: '50%_off', sort: 'newest', includeExpired: false });
+  assert.equal(requests.length, 2);
+  for (const { query, params } of requests) {
+    assert.match(query, /exists \(select 1 from "organizations" where \("organizations"\."id" = "opportunities"\."organization_id" and "organizations"\."name" ilike \$\d+\)\)/);
+    // Title, summary and organization name each get the escaped pattern.
+    assert.equal(params.filter(param => param === '%50\\%\\_off%').length, 3);
+  }
 });
 
 const DAY = 86_400_000;

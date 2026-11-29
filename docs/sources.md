@@ -61,7 +61,7 @@ Run a source with `npm run ingest -w @radar/ingestion -- <source> [options]`. Ev
 | Field | Source |
 | -------------- | -------------- |
 | title | `title` |
-| summary | `enrichment.summary`, a few sentences that Freehire's model writes about the posting, trimmed. `null` when Freehire gives none, which is most postings: 38 of the 400 hits fetched on 2026-11-28 had one, at most 390 characters long. The opportunity search (`q`) matches the title and the summary, so a word in the summary also finds the row |
+| summary | `enrichment.summary`, a few sentences that Freehire's model writes about the posting, trimmed. `null` when Freehire gives none, which is most postings: 38 of the 400 hits fetched on 2026-11-28 had one, at most 390 characters long. The opportunity search (`q`) matches the title, the summary and the organization name, so a word in the summary also finds the row |
 | description | `description`, the full posting as plain text. Ingestion stores only the first 1,000 characters, cut at a word and ending in "…", because the opportunity list returns the description of every row. It reads the full text to find the education levels and does not store it |
 | deadline | the date that follows a deadline phrase in the full `description`, for example "CLOSING DATE: 1/15/2027" or "Please apply by December 31, 2026", stored as the end of that day in UTC. `null` when the text states no such date, which is most postings. The structured `application_deadline` is not used (see "Application deadlines" below) |
 | location | `cities` and `countries`; state names come from `location`. A posting with more than one country keeps countries only |

@@ -83,7 +83,7 @@ export type ListOpportunitiesQuery = {
   status?: OpportunityStatus;
   organizationId?: string;
   sourceName?: string;
-  /** Free-text search over title and summary. Absent when the client sent nothing to match. */
+  /** Free-text search over title, summary and organization name. Absent when the client sent nothing to match. */
   q?: string;
   /** categories.slug, not the numeric ID, so the filter survives in a shareable URL. */
   category?: string;

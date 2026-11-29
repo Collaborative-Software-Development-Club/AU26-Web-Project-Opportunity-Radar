@@ -147,7 +147,7 @@ export type ListOpportunitiesParams = {
   status?: OpportunityStatus;
   organizationId?: string;
   sourceName?: string;
-  // Case-insensitive match on title and summary.
+  // Case-insensitive match on title, summary and organization name.
   q?: string;
   // Category slug.
   category?: string;
