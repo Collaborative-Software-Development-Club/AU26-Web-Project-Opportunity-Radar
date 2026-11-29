@@ -61,8 +61,32 @@ Rows with an equal key form a group. The match is exact, and a near match is nev
 linked. The normalization and the alias table are in
 `apps/ingestion/src/pipeline/dedupe.ts`. One row
 of a group stays visible: an active row first, then the earliest `first_seen_at`, then the
-lowest id. If two rows of a group have application URLs on the same board (host plus first
-path segment), that board lists them as two jobs, and nothing in the group is linked.
+lowest id.
+
+Some application URLs name the posting itself, and `postingIdentity` in the same file reads
+that identity from the URL. Keyed rows with an equal identity and an equal normalized title
+are one posting. They link to one visible row even when their keys differ, so one job under
+two organization names shows once. The identity is computed from `application_url` on every
+run, and no column stores it.
+
+| URL form | Identity |
+| --- | --- |
+| `jobs.lever.co/<site>/<id>`, with or without `/apply` | host, site and id |
+| `jobs.ashbyhq.com/<board>/<id>`, with or without `/application` | host, board and id |
+| `job-boards.greenhouse.io/<board>/jobs/<id>` and `boards.greenhouse.io/<board>/jobs/<id>` | board and id, the same on both hosts |
+| `<host>/hcmUI/CandidateExperience/<language>/sites/<site>/job/<number>` (Oracle Recruiting Cloud) | host and job number |
+| an employer page with `gh_jid=<id>` in the query | the page's host without `www.`, and the id |
+
+The query string, a trailing slash and letter case make no difference, and every other URL
+has no identity. An employer page with `gh_jid` names no Greenhouse board, so its identity
+differs from the one the same posting has on a Greenhouse host. Those two rows still link
+through the key. Rows with one identity and two titles are not merged, because two titles
+suggest the identity is wrong. A row with no key is never matched, whatever its URL.
+
+A posting with rows under two keys joins the two groups into one. If two postings of a
+group have application URLs on the same board (host plus first path segment), that board
+lists them as two jobs and the group is ambiguous. The rows of each posting still link to
+one visible row, and nothing links from one posting to another.
 
 Every ingestion run writes the key of each row it loads, then plans the links again over
 all keyed rows. The opportunity list leaves out rows where `duplicate_of_id` is set. Such a
@@ -77,9 +101,10 @@ npm run ingest -w @radar/ingestion -- dedupe --apply    # report and write
 ```
 
 The report lists the rows it links and unlinks, and each ambiguous group with the id,
-title, organization and application URL of every row. It also lists near-misses: rows
-with an equal title and locations under different organization names. Read them to find
-aliases to add.
+title, organization and application URL of every row that stays visible. It also lists
+near-misses: rows with an equal title and locations under different organization names.
+Read them to find aliases to add. A near-miss can be a pair that the posting identity has
+already linked.
 
 To undo a match:
 

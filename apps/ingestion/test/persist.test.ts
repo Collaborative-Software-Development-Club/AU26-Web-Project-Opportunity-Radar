@@ -150,7 +150,7 @@ test('loadOpportunities writes the dedupe key from the stored organization name 
     async upsert(record, now, _organizationId, key) {
       const id = record.externalId;
       rows.set(id, {
-        id, dedupeKey: key, applicationUrl: record.applicationUrl, status: record.status, firstSeenAt: now,
+        id, title: record.title, dedupeKey: key, applicationUrl: record.applicationUrl, status: record.status, firstSeenAt: now,
         duplicateOfId: null, dedupeExempt: false,
       });
       return { id, inserted: true };

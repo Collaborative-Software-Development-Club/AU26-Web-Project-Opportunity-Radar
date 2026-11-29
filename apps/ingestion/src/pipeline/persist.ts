@@ -187,8 +187,8 @@ async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 
 		async listDedupeRows() {
 			const rows = await db.select({
-				id: opportunities.id, dedupeKey: opportunities.dedupeKey, applicationUrl: opportunities.applicationUrl,
-				status: opportunities.status, firstSeenAt: opportunities.firstSeenAt,
+				id: opportunities.id, title: opportunities.title, dedupeKey: opportunities.dedupeKey,
+				applicationUrl: opportunities.applicationUrl, status: opportunities.status, firstSeenAt: opportunities.firstSeenAt,
 				duplicateOfId: opportunities.duplicateOfId, dedupeExempt: opportunities.dedupeExempt,
 			}).from(opportunities).where(or(isNotNull(opportunities.dedupeKey), isNotNull(opportunities.duplicateOfId)));
 			return rows as DedupeRow[];
