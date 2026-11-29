@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { ATS_BOARDS_SOURCE_NAME, type AtsName, type AtsPosting, type AtsRecord } from '../sources/ats-boards';
+import { ATS_BOARDS_SOURCE_NAME, atsBoardPrefix, type AtsName, type AtsPosting, type AtsRecord } from '../sources/ats-boards';
 import { FREEHIRE_SOURCE_NAME, type FreehireRecord } from '../sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME, type GrantsGovSearchHit } from '../sources/grants-gov';
 import type { RawOpportunity } from '../sources/types';
@@ -504,7 +504,7 @@ export const inUnitedStates = (opportunity: NormalizedOpportunity): boolean =>
 
 export function normalizeAtsPosting({ board, kind, posting }: AtsRecord, now = new Date()): NormalizedOpportunity {
 	const id = typeof posting.id === 'number' ? String(posting.id) : textOf(posting.id);
-	const externalId = `${board.ats}:${board.token}:${id}`;
+	const externalId = `${atsBoardPrefix(board)}${id}`;
 	const title = textOf(board.ats === 'lever' ? posting.text : posting.title);
 	if (!id) throw new Error(`A ${board.ats} posting on the board ${board.token} is missing its id.`);
 	if (!title) throw new Error(`The posting ${externalId} is missing its title.`);

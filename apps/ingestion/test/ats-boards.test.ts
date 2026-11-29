@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { dedupeKey } from '../src/pipeline/dedupe';
 import { inUnitedStates, normalizeAtsPosting, normalizeFreehire } from '../src/pipeline/normalize';
+import type { DedupeRow } from '../src/pipeline/dedupe';
 import { loadOpportunities, type OpportunityStore } from '../src/pipeline/persist';
 import {
-	ATS_BOARDS, atsBoardUrl, extractAtsBoards, studentKind, type AtsBoard, type AtsKind, type AtsPosting,
+	ATS_BOARDS, atsBoardPrefix, atsBoardUrl, extractAtsBoards, studentKind, type AtsBoard, type AtsKind, type AtsPosting,
 } from '../src/sources/ats-boards';
 import { resetPoliteFetchState } from '../src/sources/politeFetch';
 
@@ -447,4 +448,156 @@ test('gives an ATS posting the dedupe key of the Freehire row for the same job',
 	});
 	assert.equal(dedupeKey(ats), dedupeKey(freehire));
 	assert.notEqual(dedupeKey(ats), dedupeKey({ ...freehire, organization: { name: 'Skydio Robotics' } }));
+});
+
+type StoredRow = DedupeRow & { sourceName: string; externalId: string };
+
+// Mirrors the database store for the columns that the closing step and the dedupe read.
+function fakeStore() {
+	const rows = new Map<string, StoredRow>();
+	const store: OpportunityStore = {
+		async ensureOrganization({ name, slug }) { return { id: slug, name }; },
+		// Like the database: an upsert writes the status of the record and keeps first_seen_at and the link.
+		async upsert(record, now, _organizationId, key) {
+			const id = `${record.sourceName}/${record.externalId}`;
+			const existing = rows.get(id);
+			rows.set(id, {
+				id, sourceName: record.sourceName!, externalId: record.externalId, title: record.title, dedupeKey: key,
+				applicationUrl: record.applicationUrl, status: record.status, firstSeenAt: existing?.firstSeenAt ?? now,
+				duplicateOfId: existing?.duplicateOfId ?? null, dedupeExempt: false,
+			});
+			return { id, inserted: !existing };
+		},
+		async attachCategory() {},
+		async replaceLocations() {},
+		async replaceFields() {},
+		async replaceEducationLevels() {},
+		async setCompensation() {},
+		async expireOverdue() { return 0; },
+		async listActiveExternalIds(sourceName) {
+			return [...rows.values()].filter(row => row.sourceName === sourceName && row.status === 'active').map(row => row.externalId);
+		},
+		async close(sourceName, externalIds) {
+			const closing = [...rows.values()]
+				.filter(row => row.sourceName === sourceName && row.status === 'active' && externalIds.includes(row.externalId));
+			for (const row of closing) row.status = 'closed';
+			return closing.length;
+		},
+		async listDedupeRows() { return [...rows.values()]; },
+		async applyDuplicateLinks(changes) {
+			for (const { id, duplicateOfId } of changes) rows.get(id)!.duplicateOfId = duplicateOfId;
+		},
+	};
+	const statuses = () => Object.fromEntries([...rows.values()].map(row => [row.id, row.status]));
+	return { rows, store, statuses };
+}
+
+// One run as index.ts wires it: read the boards, keep the roles in the United States, load them and close what left.
+async function run(store: OpportunityStore, responses: Map<string, string | number>, boards: AtsBoard[], maxResults?: number, now = NOW) {
+	const extraction = await extractAtsBoards({ boards, maxResults, fetchOptions: fakeApi(responses).fetchOptions });
+	const records = extraction.records.map(record => normalizeAtsPosting(record, now)).filter(inUnitedStates);
+	return loadOpportunities('ats-boards', records, store, now, undefined, extraction.completeBoards.map(atsBoardPrefix));
+}
+
+const SKYDIO_INTERN = 'ats-boards/ashby:skydio:79fdda46-4ff5-42c7-b208-55f2084cdb8c';
+const ALL_ACTIVE = {
+	'ats-boards/greenhouse:stripe:8194291': 'active',
+	'ats-boards/greenhouse:stripe:8128745': 'active',
+	'ats-boards/lever:palantir:7d69cf8a-06fd-4f05-bd84-27149db29c4d': 'active',
+	'ats-boards/lever:palantir:7fa0ceca-c30e-48de-9b27-f98469c374f3': 'active',
+	[SKYDIO_INTERN]: 'active',
+	'ats-boards/ashby:skydio:ba62805c-ebe7-4b99-85af-f58c807b4dd1': 'active',
+	'ats-boards/ashby:skydio:8f4f62b0-a2ea-498d-b78f-6f661b724a3c': 'active',
+};
+const ALL_BOARDS = [stripe, palantir, skydio];
+// The Skydio board without its first posting, the Software Engineer Intern.
+const skydioWithout = (...left: number[]) => JSON.stringify({ jobs: ashby.filter((_job, index) => !left.includes(index)) });
+const withSkydio = (skydioBody: string | number) => new Map<string, string | number>([...BODIES, [atsBoardUrl(skydio), skydioBody]]);
+
+test('closes a row whose posting left its board, and opens it again when the posting is listed again', async () => {
+	const { rows, store, statuses } = fakeStore();
+	const later = new Date('2026-12-05T00:00:00Z');
+
+	assert.deepEqual(await run(store, BODIES, ALL_BOARDS), { inserted: 7, updated: 0, failed: 0, closed: 0 });
+	assert.deepEqual(statuses(), ALL_ACTIVE);
+
+	assert.deepEqual(await run(store, withSkydio(skydioWithout(0)), ALL_BOARDS), { inserted: 0, updated: 6, failed: 0, closed: 1 });
+	assert.deepEqual(statuses(), { ...ALL_ACTIVE, [SKYDIO_INTERN]: 'closed' });
+
+	assert.deepEqual(await run(store, BODIES, ALL_BOARDS, undefined, later), { inserted: 0, updated: 7, failed: 0, closed: 0 });
+	assert.deepEqual(statuses(), ALL_ACTIVE);
+	assert.equal(rows.get(SKYDIO_INTERN)!.firstSeenAt, NOW);
+});
+
+test('closes nothing on a board that failed, that returned no postings or that the run did not read to the end', async () => {
+	const { store, statuses } = fakeStore();
+	await run(store, BODIES, ALL_BOARDS);
+
+	const failedOrEmpty = new Map<string, string | number>([
+		[atsBoardUrl(stripe), 503], [atsBoardUrl(palantir), '[]'], [atsBoardUrl(skydio), '{"jobs":[]}'],
+	]);
+	assert.deepEqual(await run(store, failedOrEmpty, ALL_BOARDS), { inserted: 0, updated: 0, failed: 0, closed: 0 });
+	assert.deepEqual(statuses(), ALL_ACTIVE);
+
+	// The cap stops the run inside the Skydio board, so the missing posting is no proof that it left.
+	assert.deepEqual(await run(store, withSkydio(skydioWithout(0)), [skydio], 1), { inserted: 0, updated: 1, failed: 0, closed: 0 });
+	assert.deepEqual(statuses(), ALL_ACTIVE);
+
+	// The cap is reached on the last posting of the Stripe board, so that board was read to the end. Palantir and Skydio
+	// were not requested.
+	const stripeWithout = JSON.stringify({ jobs: greenhouse.slice(1, 3) });
+	const capped = new Map<string, string | number>([...withSkydio(skydioWithout(0)), [atsBoardUrl(stripe), stripeWithout]]);
+	assert.deepEqual(await run(store, capped, ALL_BOARDS, 2), { inserted: 0, updated: 1, failed: 0, closed: 1 });
+	assert.deepEqual(statuses(), { ...ALL_ACTIVE, 'ats-boards/greenhouse:stripe:8194291': 'closed' });
+});
+
+test('closes only rows of its own source on the boards it read', async () => {
+	const { store, statuses } = fakeStore();
+	await run(store, BODIES, ALL_BOARDS);
+	// A row of another source with an id that reads like a Skydio posting, and a row of a board with a longer token.
+	const other = (sourceName: string, externalId: string) => ({ ...normalize(skydio, ashby[0]!), sourceName, externalId });
+	await loadOpportunities('freehire', [other('freehire', 'ashby:skydio:not-listed')], store, NOW);
+	await loadOpportunities('ats-boards', [other('ats-boards', 'ashby:skydio:x:not-listed')], store, NOW);
+	const before = { ...ALL_ACTIVE, 'freehire/ashby:skydio:not-listed': 'active', 'ats-boards/ashby:skydio:x:not-listed': 'active' };
+	assert.deepEqual(statuses(), before);
+
+	// The Stripe and Palantir rows are not in this run, and their boards were not read.
+	assert.equal((await run(store, withSkydio(skydioWithout(0)), [skydio])).closed, 1);
+	assert.deepEqual(statuses(), { ...before, [SKYDIO_INTERN]: 'closed' });
+});
+
+test('closes a stored row that the role check or the United States filter no longer keeps', async () => {
+	const { store, statuses } = fakeStore();
+	await run(store, BODIES, ALL_BOARDS);
+
+	const changed = JSON.stringify({ jobs: [
+		{ ...ashby[0]!, title: 'Software Engineer', employmentType: 'FullTime' },
+		{ ...ashby[1]!, location: 'Zurich, Switzerland', address: { postalAddress: { addressLocality: 'Zurich', addressCountry: 'Switzerland' } }, secondaryLocations: [] },
+		ashby[2]!,
+	] });
+	assert.equal((await run(store, withSkydio(changed), ALL_BOARDS)).closed, 2);
+	assert.deepEqual(statuses(), {
+		...ALL_ACTIVE, [SKYDIO_INTERN]: 'closed', 'ats-boards/ashby:skydio:ba62805c-ebe7-4b99-85af-f58c807b4dd1': 'closed',
+	});
+});
+
+test('shows the Freehire copy of a posting once its ATS row closes', async () => {
+	const { rows, store } = fakeStore();
+	const freehire = normalizeFreehire({
+		kind: 'internship',
+		job: {
+			public_slug: 'abc123', title: 'Software Engineer Intern – Summer 2027', url: 'https://jobs.ashbyhq.com/skydio/79fdda46-4ff5-42c7-b208-55f2084cdb8c',
+			company: 'Skydio, Inc.', cities: ['San Mateo'], countries: ['us'], location: 'San Mateo, CA USA',
+		},
+	});
+	const links = () => [rows.get(SKYDIO_INTERN)!.duplicateOfId, rows.get('freehire/abc123')!.duplicateOfId];
+
+	await run(store, BODIES, [skydio]);
+	await loadOpportunities('freehire', [freehire], store, new Date('2026-11-29T00:00:00Z'));
+	// One posting on one board: the row seen first stays visible.
+	assert.deepEqual(links(), [null, SKYDIO_INTERN]);
+
+	await run(store, withSkydio(skydioWithout(0)), [skydio]);
+	assert.equal(rows.get(SKYDIO_INTERN)!.status, 'closed');
+	assert.deepEqual(links(), ['freehire/abc123', null]);
 });

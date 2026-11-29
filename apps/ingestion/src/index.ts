@@ -5,7 +5,7 @@ import {
 	inUnitedStates, normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, type NormalizedOpportunity,
 } from './pipeline/normalize';
 import { dedupeStoredRows, loadOpportunities, unlinkDuplicate } from './pipeline/persist';
-import { ATS_BOARDS, ATS_BOARDS_SOURCE_NAME, extractAtsBoards } from './sources/ats-boards';
+import { ATS_BOARDS, ATS_BOARDS_SOURCE_NAME, atsBoardPrefix, extractAtsBoards } from './sources/ats-boards';
 import { extractFreehire, FREEHIRE_SOURCE_NAME } from './sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME } from './sources/grants-gov';
 import { Scholarships360Scraper } from './sources/static-scrapers';
@@ -72,12 +72,14 @@ function parseGrantsGovArgs(args: string[]): GrantsGovOptions {
 
 // Normalizes each record, loads the good ones, and prints one summary line; any failure sets a non-zero exit code.
 // A record that `normalize` answers with null is outside what the source loads, and is left out without a failure.
+// completeBoards is read after every record is normalized, and the loader closes the stored rows that left those boards.
 async function normalizeAndLoad<Raw>(
 	sourceName: string,
 	records: Raw[],
 	normalize: (record: Raw) => NormalizedOpportunity | null,
 	describe: (record: Raw) => string,
 	failedBefore = 0,
+	completeBoards?: Iterable<string>,
 ): Promise<void> {
 	let failed = failedBefore;
 	const normalized: NormalizedOpportunity[] = [];
@@ -94,11 +96,14 @@ async function normalizeAndLoad<Raw>(
 	const loaded = await loadOpportunities(sourceName, normalized, undefined, new Date(), (record, error) => {
 		const message = error instanceof Error ? error.message : 'database write failed';
 		if (record) console.error(`Failed to load ${sourceName} opportunity ${record.externalId}: ${message}`);
-		else console.error(`Failed to expire overdue rows or link duplicates after loading ${sourceName}: ${message}`);
-	});
+		else console.error(`Failed to expire overdue rows, close rows that left their board or link duplicates after loading ${sourceName}: ${message}`);
+	}, completeBoards);
 	failed += loaded.failed;
 
-	console.log(JSON.stringify({ source: sourceName, fetched: records.length, inserted: loaded.inserted, updated: loaded.updated, failed }));
+	// `closed` is in the line only for a source that closes rows.
+	console.log(JSON.stringify({
+		source: sourceName, fetched: records.length, inserted: loaded.inserted, updated: loaded.updated, closed: loaded.closed, failed,
+	}));
 	if (failed) process.exitCode = 1;
 }
 
@@ -155,6 +160,7 @@ async function runFreehire(args: string[]): Promise<void> {
 
 // Reads every board in the list, or only those of one ATS or with one token, and loads the roles in the United States.
 // `fetched` counts the student roles read before that filter, and `failed` counts unreadable boards too.
+// `closed` counts the stored rows of the boards read completely that this run no longer loads.
 async function runAtsBoards(args: string[]): Promise<void> {
 	let ats: string | undefined;
 	let token: string | undefined;
@@ -176,10 +182,17 @@ async function runAtsBoards(args: string[]): Promise<void> {
 		maxResults,
 		onBoardFailed: (board, error) => console.error(`Skipped the ${board.ats} board ${board.token}: ${error instanceof Error ? error.message : 'request failed'}`),
 	});
+	const completeBoards = new Set(extraction.completeBoards.map(atsBoardPrefix));
 	await normalizeAndLoad(ATS_BOARDS_SOURCE_NAME, extraction.records, (record) => {
-		const opportunity = normalizeAtsPosting(record);
-		return inUnitedStates(opportunity) ? opportunity : null;
-	}, record => `${record.board.ats}:${record.board.token}:${String(record.posting.id)}`, extraction.failedBoards);
+		try {
+			const opportunity = normalizeAtsPosting(record);
+			return inUnitedStates(opportunity) ? opportunity : null;
+		} catch (error) {
+			// The posting is still listed and could not be read, so the run closes no row of its board.
+			completeBoards.delete(atsBoardPrefix(record.board));
+			throw error;
+		}
+	}, record => `${atsBoardPrefix(record.board)}${String(record.posting.id)}`, extraction.failedBoards, completeBoards);
 }
 
 // Prints what the cleanup changes, and writes it only with --apply. --unlink makes one row visible and exempt from later runs.

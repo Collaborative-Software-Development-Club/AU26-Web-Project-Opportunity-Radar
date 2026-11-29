@@ -32,6 +32,9 @@ const BOARD_APIS: Record<AtsName, { url: (token: string) => string; postings: (p
 
 export const atsBoardUrl = ({ ats, token }: AtsBoard): string => BOARD_APIS[ats].url(encodeURIComponent(token));
 
+// Every external id of one board starts with this: "greenhouse:stripe:".
+export const atsBoardPrefix = ({ ats, token }: AtsBoard): string => `${ats}:${token}:`;
+
 // The shared role check, with the type each ATS gives a posting: Lever's commitment is the employer's own label
 // ("Internship", "Intern", "Internship/Co-op"), and Ashby's employmentType is the value "Intern".
 export function studentKind({ ats }: AtsBoard, posting: AtsPosting): AtsKind | null {
@@ -61,14 +64,17 @@ export async function fetchAtsBoard(board: AtsBoard, fetchOptions: PoliteFetchOp
 
 // Reads the boards in turn and keeps the student roles. A board that cannot be read is counted and the run goes on.
 // maxResults caps the whole run, and no further board is requested once it is reached.
+// completeBoards are the boards that answered with at least one posting and were read to the end. Only their stored rows
+// may be closed, because an empty or half-read list does not show which postings are gone.
 export async function extractAtsBoards(options: {
 	boards: AtsBoard[];
 	maxResults?: number;
 	fetchOptions?: PoliteFetchOptions;
 	onBoardFailed?: (board: AtsBoard, error: unknown) => void;
-}): Promise<{ records: AtsRecord[]; read: number; failedBoards: number }> {
+}): Promise<{ records: AtsRecord[]; read: number; failedBoards: number; completeBoards: AtsBoard[] }> {
 	const maxResults = options.maxResults ?? Number.POSITIVE_INFINITY;
 	const records: AtsRecord[] = [];
+	const completeBoards: AtsBoard[] = [];
 	let read = 0;
 	let failedBoards = 0;
 
@@ -83,13 +89,18 @@ export async function extractAtsBoards(options: {
 			continue;
 		}
 		read += postings.length;
+		let complete = postings.length > 0;
 		for (const posting of postings) {
-			if (records.length >= maxResults) break;
+			if (records.length >= maxResults) {
+				complete = false;
+				break;
+			}
 			const kind = studentKind(board, posting);
 			// Ashby marks a posting that is reachable only by direct link as unlisted.
 			if (kind && posting.isListed !== false) records.push({ board, kind, posting });
 		}
+		if (complete) completeBoards.push(board);
 	}
 
-	return { records, read, failedBoards };
+	return { records, read, failedBoards, completeBoards };
 }

@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import {
 	dedupeKey, locationKey, organizationKey, planDuplicateLinks, titleKey,
@@ -6,7 +6,8 @@ import {
 } from './dedupe';
 import type { NormalizedCompensation, NormalizedField, NormalizedLocation, NormalizedOpportunity, NormalizedOrganization } from './normalize';
 
-export type LoadCounts = { inserted: number; updated: number; failed: number };
+// `closed` is set only for a source that says which boards it read completely.
+export type LoadCounts = { inserted: number; updated: number; failed: number; closed?: number };
 
 export type CompensationWrite = Partial<NormalizedCompensation> & { rawText: string | null };
 
@@ -20,6 +21,9 @@ export type OpportunityStore = {
 	replaceEducationLevels(opportunityId: string, levelNames: string[]): Promise<void>;
 	setCompensation(opportunityId: string, compensation: CompensationWrite, now: Date): Promise<void>;
 	expireOverdue(sourceName: string, now: Date): Promise<number>;
+	listActiveExternalIds(sourceName: string): Promise<string[]>;
+	// Marks the active rows with these external ids closed and returns how many it changed.
+	close(sourceName: string, externalIds: string[], now: Date): Promise<number>;
 	// Every row that has a dedupe key or a link.
 	listDedupeRows(): Promise<DedupeRow[]>;
 	applyDuplicateLinks(changes: DuplicateLinkChange[]): Promise<void>;
@@ -185,6 +189,23 @@ async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 			return rows.length;
 		},
 
+		async listActiveExternalIds(sourceName) {
+			const rows = await db.select({ externalId: opportunities.externalId }).from(opportunities)
+				.where(and(eq(opportunities.sourceName, sourceName), eq(opportunities.status, 'active'), isNotNull(opportunities.externalId)));
+			return rows.map(row => row.externalId!);
+		},
+
+		async close(sourceName, externalIds, now) {
+			// shortcut: one statement with every id, fine for the few thousand rows of one source; split it if Postgres rejects the parameter count.
+			const rows = await db.update(opportunities).set({ status: 'closed', updatedAt: now })
+				.where(and(
+					eq(opportunities.sourceName, sourceName),
+					eq(opportunities.status, 'active'),
+					inArray(opportunities.externalId, externalIds),
+				)).returning({ id: opportunities.id });
+			return rows.length;
+		},
+
 		async listDedupeRows() {
 			const rows = await db.select({
 				id: opportunities.id, title: opportunities.title, dedupeKey: opportunities.dedupeKey,
@@ -231,12 +252,15 @@ async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 
 // Shared by every source: upsert on (sourceName, externalId), link organization/category/locations/fields/education levels, keep pay, expire overdue rows,
 // then link cross-board duplicates.
+// completeBoards holds the external-id prefix ("<ats>:<token>:") of each board the run read completely. An active row of
+// such a board that is not in `records` is closed: its posting left the board, or the source no longer keeps it.
 export async function loadOpportunities(
 	sourceName: string,
 	records: NormalizedOpportunity[],
 	store?: OpportunityStore,
 	now = new Date(),
 	onFailure?: (record: NormalizedOpportunity | null, error: unknown) => void,
+	completeBoards?: Iterable<string>,
 ): Promise<LoadCounts> {
 	const persistence = store ?? await createDatabaseStore();
 	const counts: LoadCounts = { inserted: 0, updated: 0, failed: 0 };
@@ -268,8 +292,24 @@ export async function loadOpportunities(
 		onFailure?.(null, error);
 	}
 
+	if (completeBoards) {
+		try {
+			const boards = new Set(completeBoards);
+			// A record that failed to load is still listed, so every record counts, loaded or not.
+			const listed = new Set(records.map(record => record.externalId));
+			// A posting id has no colon, so the board of a row is its external id up to the last colon.
+			const gone = (await persistence.listActiveExternalIds(sourceName))
+				.filter(id => !listed.has(id) && boards.has(id.slice(0, id.lastIndexOf(':') + 1)));
+			counts.closed = gone.length ? await persistence.close(sourceName, gone, now) : 0;
+		} catch (error) {
+			counts.failed += 1;
+			onFailure?.(null, error);
+		}
+	}
+
 	try {
 		// Every keyed row is planned, not only this source's: the duplicate of a row sits on another board.
+		// This runs after the closing step, so a group whose visible row closed shows another active row at once.
 		const { changes } = planDuplicateLinks(await persistence.listDedupeRows());
 		await persistence.applyDuplicateLinks(changes);
 		counts.updated += changes.length;

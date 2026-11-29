@@ -93,6 +93,11 @@ all keyed rows. The opportunity list leaves out rows where `duplicate_of_id` is 
 row still opens by id and still shows in a user's saved list. Only ingestion writes the
 three columns, and the API does not return them. A key write leaves `updated_at` alone.
 
+A row can stop being active between two runs: its deadline passes, or the `ats-boards` run
+closes it because its posting left the board (see "Refresh" under "ATS boards" in
+`docs/sources.md`). The run that changes the status plans the links afterwards. An active
+row of the group becomes the visible one, and the closed row links to it.
+
 The cleanup command recomputes every key and link from the stored rows:
 
 ```sh

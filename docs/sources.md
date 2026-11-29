@@ -122,7 +122,7 @@ A deadline changes what users see. The loader marks an active Freehire row `expi
 
 - **Source name:** `ats-boards`
 
-- **Run:** `npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]`. With no option the run reads every board in the list. `--ats` and `--board` narrow the list for a test run. `--max-results` caps the student roles the whole run reads, before the United States filter, and the run requests no further board once it reaches the cap. In the summary line, `fetched` is that count of student roles, so `inserted` and `updated` together can be lower.
+- **Run:** `npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]`. With no option the run reads every board in the list. `--ats` and `--board` narrow the list for a test run. `--max-results` caps the student roles the whole run reads, before the United States filter, and the run requests no further board once it reaches the cap. In the summary line, `fetched` is that count of student roles, so `inserted` and `updated` together can be lower. `closed` is the number of stored rows the run closed (see Refresh).
 
 - **URL:** the public job-board API of three applicant tracking systems (ATS). One request returns every published posting of one employer board, with the full description.
 
@@ -180,7 +180,11 @@ A deadline changes what users see. The loader marks an active Freehire row `expi
 
 - **Dedup Strategy:** `<ats>:<board token>:<posting id>` as `external_id`, for example `greenhouse:stripe:8194291` or `lever:palantir:7d69cf8a-06fd-4f05-bd84-27149db29c4d`. A posting on two boards of one employer has two ids and stays two rows. The loader then runs the cross-board dedupe (see "Duplicate listings" in `docs/data-model.md`). Freehire's `url` is the same employer posting URL, so an ATS row and a Freehire row of one Lever or Ashby job carry one posting identity (`postingIdentity` in `src/pipeline/dedupe.ts`). The rule links them although both sit on one board. A Freehire URL can end in `/apply` or carry `utm_source`, and the identity ignores both. The two rows need the same normalized title. A Greenhouse posting that Freehire has under `job-boards.greenhouse.io/<token>` and this source under the employer's own site (`gh_jid=<id>`) has two identities. Those rows link through the key, which needs the organization name, the title and the locations to normalize to the same text, and a test pins that for one job. Two postings on one board with one title, one place and different ids stay two visible rows and show under `ambiguous` in the `dedupe` report.
 
-- **Refresh:** no schedule yet. Nothing closes a posting that leaves its board: the loader marks a row `expired` only after a deadline, and almost no ATS row has one.
+- **Refresh:** no schedule yet. Each run closes the stored rows that left a board. After the run reads a board, an active `ats-boards` row of that board (its `external_id` starts with `<ats>:<token>:`) that the run does not load gets the status `closed`. Freehire and Grants.gov rows have the same status when their source says a posting is no longer open, and `expired` stays the status for a passed deadline.
+  - The run closes nothing on a board whose request failed, that returned no postings, that `--max-results` stopped before its last posting, or that has a posting the normalizer rejected. A response that was cut is invalid JSON and counts as a failed request. A run with `--ats` or `--board` closes rows only on the boards it read.
+  - A posting that the board still lists is closed as well when the role check or the United States filter no longer keeps it. The stored rows then match what the source loads today, also after a change to either rule.
+  - A closed row becomes `active` again when a later run loads its posting, because the upsert writes the status of the record.
+  - When the closed row was the visible row of a duplicate group, the same run makes an active row of the group visible. A Freehire copy of the posting then shows until Freehire closes it too.
 
 ### Coverage (checked 2026-11-28)
 
