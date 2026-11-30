@@ -230,6 +230,7 @@ describe('DevpostScraper.fetch', () => {
 function memoryStore() {
   const rows = new Map<string, NormalizedOpportunity>();
   const store: OpportunityStore = {
+    async ensureOrganization({ name, slug }) { return { id: slug, name }; },
     async upsert(o) {
       const key = `${o.sourceName}:${o.externalId}`;
       const inserted = !rows.has(key);
@@ -237,7 +238,10 @@ function memoryStore() {
       return { id: key, inserted };
     },
     async attachCategory() {},
-    async setCompensationText() {},
+    async replaceLocations() {},
+    async replaceFields() {},
+    async replaceEducationLevels() {},
+    async setCompensation() {},
     async expireOverdue(sourceName, now) {
       let count = 0;
       for (const [key, row] of rows) {
@@ -248,6 +252,10 @@ function memoryStore() {
       }
       return count;
     },
+    async listActiveExternalIds() { return []; },
+    async close() { return 0; },
+    async listDedupeRows() { return []; },
+    async applyDuplicateLinks() {},
   };
   return { store, rows };
 }

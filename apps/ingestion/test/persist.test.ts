@@ -1,9 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-<<<<<<< HEAD
-import { loadOpportunities, type OpportunityStore } from '../src/pipeline/persist';
-import { normalizeGrantsGovOpportunity, normalizeScholarships360 } from '../src/pipeline/normalize';
-=======
 import {
   dedupeStoredRows, loadOpportunities, unlinkDuplicate, type DedupeStore, type OpportunityStore, type StoredDedupeRow,
 } from '../src/pipeline/persist';
@@ -15,20 +11,18 @@ import type { FreehireJob } from '../src/sources/freehire';
 import { readFileSync } from 'node:fs';
 
 // For stores whose test has no keyed rows.
-const noDedupe: Pick<OpportunityStore, 'listDedupeRows' | 'applyDuplicateLinks'> = {
+const noDedupe: Pick<OpportunityStore, 'listDedupeRows' | 'applyDuplicateLinks' | 'listActiveExternalIds' | 'close'> = {
   async listDedupeRows() { return []; },
   async applyDuplicateLinks() {},
+  async listActiveExternalIds() { return []; },
+  async close() { return 0; },
 };
->>>>>>> main
 
 test('loadOpportunities is repeatable, preserves first-seen time, and isolates failures', async () => {
   const rows = new Map<string, { id: string; firstSeenAt: Date; verifiedAt: Date }>();
   let nextId = 0;
   const store: OpportunityStore = {
-<<<<<<< HEAD
-=======
     async ensureOrganization() { throw new Error('grants have no organization'); },
->>>>>>> main
     async upsert(record, now) {
       const existing = rows.get(record.externalId);
       if (existing) {
@@ -42,17 +36,12 @@ test('loadOpportunities is repeatable, preserves first-seen time, and isolates f
     async attachCategory(opportunityId) {
       if (opportunityId === '2') throw new Error('simulated category failure');
     },
-<<<<<<< HEAD
-    async setCompensationText() {},
-    async expireOverdue() { return 0; },
-=======
     async replaceLocations() {},
     async replaceFields() {},
     async replaceEducationLevels() {},
     async setCompensation() {},
     async expireOverdue() { return 0; },
     ...noDedupe,
->>>>>>> main
   };
   const valid = normalizeGrantsGovOpportunity({ id: 'a', title: 'A' });
   const fails = normalizeGrantsGovOpportunity({ id: 'b', title: 'B' });
@@ -72,11 +61,6 @@ test('loadOpportunities is repeatable, preserves first-seen time, and isolates f
 test('loadOpportunities expires overdue rows for its source even when there are no records', async () => {
   const expiredSources: string[] = [];
   const store: OpportunityStore = {
-<<<<<<< HEAD
-    async upsert() { throw new Error('upsert should not run'); },
-    async attachCategory() {},
-    async setCompensationText() {},
-=======
     async ensureOrganization() { throw new Error('ensureOrganization should not run'); },
     async upsert() { throw new Error('upsert should not run'); },
     async attachCategory() {},
@@ -84,15 +68,11 @@ test('loadOpportunities expires overdue rows for its source even when there are 
     async replaceFields() {},
     async replaceEducationLevels() {},
     async setCompensation() {},
->>>>>>> main
     async expireOverdue(sourceName) {
       expiredSources.push(sourceName);
       return 3;
     },
-<<<<<<< HEAD
-=======
     ...noDedupe,
->>>>>>> main
   };
 
   const result = await loadOpportunities('scholarships360', [], store);
@@ -104,12 +84,6 @@ test('loadOpportunities expires overdue rows for its source even when there are 
 test('loadOpportunities links each record to its own category and keeps pay text', async () => {
   const calls: string[] = [];
   const store: OpportunityStore = {
-<<<<<<< HEAD
-    async upsert(record) { return { id: record.externalId, inserted: true }; },
-    async attachCategory(id, category) { calls.push(`${id}:category:${category.slug}`); },
-    async setCompensationText(id, text) { calls.push(`${id}:pay:${text}`); },
-    async expireOverdue() { return 0; },
-=======
     async ensureOrganization() { throw new Error('these sources have no organization'); },
     async upsert(record) { return { id: record.externalId, inserted: true }; },
     async attachCategory(id, category) { calls.push(`${id}:category:${category.slug}`); },
@@ -119,7 +93,6 @@ test('loadOpportunities links each record to its own category and keeps pay text
     async setCompensation(id, compensation) { calls.push(`${id}:pay:${JSON.stringify(compensation)}`); },
     async expireOverdue() { return 0; },
     ...noDedupe,
->>>>>>> main
   };
   const grant = normalizeGrantsGovOpportunity({ id: 'g1', title: 'Grant' });
   const scholarship = normalizeScholarships360({
@@ -129,9 +102,6 @@ test('loadOpportunities links each record to its own category and keeps pay text
 
   await loadOpportunities('mixed', [grant, scholarship], store);
 
-<<<<<<< HEAD
-  assert.deepEqual(calls, ['g1:category:grant', `${'a'.repeat(64)}:category:scholarship`, `${'a'.repeat(64)}:pay:$500`]);
-=======
   assert.deepEqual(calls, ['g1:category:grant', `${'a'.repeat(64)}:category:scholarship`, `${'a'.repeat(64)}:pay:{"rawText":"$500"}`]);
 });
 
@@ -195,6 +165,10 @@ test('loadOpportunities writes the dedupe key from the stored organization name 
     async applyDuplicateLinks(changes) {
       for (const { id, duplicateOfId } of changes) rows.get(id)!.duplicateOfId = duplicateOfId;
     },
+    async replaceFields() {},
+    async replaceEducationLevels() {},
+    async listActiveExternalIds() { return []; },
+    async close() { return 0; },
   };
   const posting = (externalId: string, name: string, slug: string, board: keyof typeof BOARDS, title = 'Software Engineer Intern'): NormalizedOpportunity => ({
     ...normalizeGrantsGovOpportunity({ id: externalId, title }),
@@ -268,5 +242,4 @@ test('the dedupe command reports a dry run, applies on request, and --unlink exe
   assert.deepEqual((await dedupeStoredRows(true, store)).linked, []);
   assert.equal(find('b').duplicateOfId, null);
   await assert.rejects(unlinkDuplicate('missing', store), /No opportunity has the id missing/);
->>>>>>> main
 });
