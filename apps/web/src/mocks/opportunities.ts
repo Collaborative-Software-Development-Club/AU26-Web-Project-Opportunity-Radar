@@ -41,8 +41,8 @@ const FIELDS = {
 
 const LEVELS = {
   highSchool: { id: 1, name: 'High School', sortOrder: 1 },
-  undergraduate: { id: 2, name: 'Undergraduate', sortOrder: 2 },
-  graduate: { id: 3, name: 'Graduate', sortOrder: 3 },
+  undergraduate: { id: 2, name: 'Bachelor', sortOrder: 2 },
+  graduate: { id: 3, name: 'Master', sortOrder: 3 },
 } satisfies Record<string, EducationLevelView>;
 
 type Fixture = Pick<OpportunityView, 'id' | 'title' | 'slug'> & Partial<OpportunityView>;

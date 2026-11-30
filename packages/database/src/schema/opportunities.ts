@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  boolean, index, pgTable, text, timestamp, uniqueIndex, uuid, varchar, type AnyPgColumn,
+} from 'drizzle-orm/pg-core';
 import { organizations } from './organizations';
 
 export const opportunities = pgTable('opportunities', {
@@ -23,10 +25,15 @@ export const opportunities = pgTable('opportunities', {
   status: varchar('status', { length: 20 }).default('active').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  // Cross-board dedupe, written by ingestion. See docs/data-model.md.
+  dedupeKey: varchar('dedupe_key', { length: 64 }),
+  duplicateOfId: uuid('duplicate_of_id').references((): AnyPgColumn => opportunities.id, { onDelete: 'set null' }),
+  dedupeExempt: boolean('dedupe_exempt').default(false).notNull(),
 }, table => [
   uniqueIndex('opportunities_source_name_external_id_unique')
     .on(table.sourceName, table.externalId)
     .where(sql`${table.sourceName} IS NOT NULL AND ${table.externalId} IS NOT NULL`),
+  index('opportunities_dedupe_key_idx').on(table.dedupeKey).where(sql`${table.dedupeKey} IS NOT NULL`),
 ]);
 
 export type Opportunity = typeof opportunities.$inferSelect;

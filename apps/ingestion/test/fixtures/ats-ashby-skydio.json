@@ -1,0 +1,129 @@
+{
+	"jobs": [
+		{
+			"id": "79fdda46-4ff5-42c7-b208-55f2084cdb8c",
+			"title": "Software Engineer Intern - Summer 2027",
+			"department": "R&D",
+			"team": "Software",
+			"employmentType": "Intern",
+			"location": "San Mateo, California, United States",
+			"shouldDisplayCompensationOnJobPostings": false,
+			"secondaryLocations": [],
+			"publishedAt": "2026-10-13T17:51:26.463+00:00",
+			"isListed": true,
+			"isRemote": true,
+			"workplaceType": "Hybrid",
+			"address": {
+				"postalAddress": {
+					"addressRegion": "California",
+					"addressCountry": "United States",
+					"addressLocality": "San Mateo"
+				}
+			},
+			"jobUrl": "https://jobs.ashbyhq.com/skydio/79fdda46-4ff5-42c7-b208-55f2084cdb8c",
+			"applyUrl": "https://jobs.ashbyhq.com/skydio/79fdda46-4ff5-42c7-b208-55f2084cdb8c/application",
+			"descriptionHtml": "<p style=\"min-height:1.5em\">Skydio is the leading US drone company and the world leader in autonomous flight, the key technology for the future of drones and aerial mobility. The Skydio team combines deep expertise in artificial intelligence, best-in-class hardware and software product development, operational excellence, and customer obsession to empower a broader, more diverse audience of drone users, from <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/energy-and-utilities\">utility inspectors</a> to <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/public-safety\">first responders</a>, <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/national-security/tactical-isr\">soldiers in battlefield scenarios</a>, and <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions\">beyond</a>.</p><p style=\"min-height:1.5em\"><strong>About the role:</strong><br />With best-in-class autonomy and real-time cloud connectivity, drones are becoming critical infrastructure for solving real-world problems faster, safer, and more efficiently. Our customers, from public safety agencies to industrial and enterprise operators, rely on Skydio Cloud to plan missions, manage fleets, and make sense of the data their drones collect.<br />As a Software Engineering Intern, you’ll help build the systems and features that power autonomous drone ope…",
+			"descriptionPlain": "Skydio is the leading US drone company and the world leader in autonomous flight, the key technology for the future of drones and aerial mobility. The Skydio team combines deep expertise in artificial intelligence, best-in-class hardware and software product development, operational excellence, and customer obsession to empower a broader, more diverse audience of drone users, from utility inspectors https://www.skydio.com/solutions/energy-and-utilities to first responders https://www.skydio.com/solutions/public-safety, soldiers in battlefield scenarios https://www.skydio.com/solutions/national-security/tactical-isr, and beyond https://www.skydio.com/solutions.\n\nAbout the role:\nWith best-in-class autonomy and real-time cloud connectivity, drones are becoming critical infrastructure for solving real-world problems faster, safer, and more efficiently. Our customers, from public safety agencies to industrial and enterprise operators, rely on Skydio Cloud to plan missions, manage fleets, and make sense of the data their drones collect.\nAs a Software Engineering Intern, you’ll help build the systems and features that power autonomous drone operations at scale. You’ll work across the stack, from backend services in Python and Go to frontend experiences in TypeScript and React, and you’ll own meaningful pieces of work from idea to shipped feature. Our team works on a wide range of challenges and we go where we’re needed:\n\n - Building customer-facing features in the Skydio Cloud web a…",
+			"compensation": {
+				"compensationTierSummary": null,
+				"scrapeableCompensationSalarySummary": null,
+				"compensationTiers": [],
+				"summaryComponents": []
+			}
+		},
+		{
+			"id": "ba62805c-ebe7-4b99-85af-f58c807b4dd1",
+			"title": "Product Design Engineer (Early Career)",
+			"department": "R&D",
+			"team": "Hardware",
+			"employmentType": "FullTime",
+			"location": "San Mateo, California, United States",
+			"shouldDisplayCompensationOnJobPostings": false,
+			"secondaryLocations": [],
+			"publishedAt": "2026-11-24T07:50:59.808+00:00",
+			"isListed": true,
+			"isRemote": true,
+			"workplaceType": "Hybrid",
+			"address": {
+				"postalAddress": {
+					"addressRegion": "California",
+					"addressCountry": "United States",
+					"addressLocality": "San Mateo"
+				}
+			},
+			"jobUrl": "https://jobs.ashbyhq.com/skydio/ba62805c-ebe7-4b99-85af-f58c807b4dd1",
+			"applyUrl": "https://jobs.ashbyhq.com/skydio/ba62805c-ebe7-4b99-85af-f58c807b4dd1/application",
+			"descriptionHtml": "<p style=\"min-height:1.5em\">Skydio is the leading US drone company and the world leader in autonomous flight, the key technology for the future of drones and aerial mobility. The Skydio team combines deep expertise in artificial intelligence, best-in-class hardware and software product development, operational excellence, and customer obsession to empower a broader, more diverse audience of drone users, from <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/energy-and-utilities\">utility inspectors</a> to <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/public-safety\">first responders</a>, <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/national-security/tactical-isr\">soldiers in battlefield scenarios</a>, and <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions\">beyond</a>.</p><p style=\"min-height:1.5em\"><strong>About the role:</strong></p><p style=\"min-height:1.5em\">Skydio’s mechanical systems are the backbone of reliable autonomous flight. An intelligent flying machine depends on world-class engineering and an eye for detail while optimizing for simplicity; you will help architect, develop, and refine the structures, mechanisms and solutions that bring autonomous flight to a broad audience in a highly collaborative environment.</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\"><strong>How you…",
+			"descriptionPlain": "Skydio is the leading US drone company and the world leader in autonomous flight, the key technology for the future of drones and aerial mobility. The Skydio team combines deep expertise in artificial intelligence, best-in-class hardware and software product development, operational excellence, and customer obsession to empower a broader, more diverse audience of drone users, from utility inspectors https://www.skydio.com/solutions/energy-and-utilities to first responders https://www.skydio.com/solutions/public-safety, soldiers in battlefield scenarios https://www.skydio.com/solutions/national-security/tactical-isr, and beyond https://www.skydio.com/solutions.\n\nAbout the role:\n\nSkydio’s mechanical systems are the backbone of reliable autonomous flight. An intelligent flying machine depends on world-class engineering and an eye for detail while optimizing for simplicity; you will help architect, develop, and refine the structures, mechanisms and solutions that bring autonomous flight to a broad audience in a highly collaborative environment.\n\n\n\nHow you’ll make an impact:\n\n - Design mechanical parts and assemblies for our aircraft, ground stations, and accessories, working alongside senior engineers on new architectures and taking ownership of components as you grow.\n\n - Partner with electrical engineers to integrate custom PCBAs, flex circuits, antennas, and cable harnesses into mechanical designs.\n\n - Work with vendors on technical questions and part reviews, in collaboration…",
+			"compensation": {
+				"compensationTierSummary": null,
+				"scrapeableCompensationSalarySummary": null,
+				"compensationTiers": [],
+				"summaryComponents": []
+			}
+		},
+		{
+			"id": "8f4f62b0-a2ea-498d-b78f-6f661b724a3c",
+			"title": "Manufacturing Intern - Summer 2027",
+			"department": "Operations",
+			"team": "Manufacturing Engineering",
+			"employmentType": "FullTime",
+			"location": "Hayward, California, United States",
+			"shouldDisplayCompensationOnJobPostings": false,
+			"secondaryLocations": [],
+			"publishedAt": "2026-10-26T17:24:39.678+00:00",
+			"isListed": true,
+			"isRemote": false,
+			"workplaceType": "OnSite",
+			"address": {
+				"postalAddress": {
+					"addressRegion": "California",
+					"addressCountry": "United States",
+					"addressLocality": "Hayward"
+				}
+			},
+			"jobUrl": "https://jobs.ashbyhq.com/skydio/8f4f62b0-a2ea-498d-b78f-6f661b724a3c",
+			"applyUrl": "https://jobs.ashbyhq.com/skydio/8f4f62b0-a2ea-498d-b78f-6f661b724a3c/application",
+			"descriptionHtml": "<p style=\"min-height:1.5em\">Skydio is the leading US drone company and the world leader in autonomous flight, the key technology for the future of drones and aerial mobility. The Skydio team combines deep expertise in artificial intelligence, best-in-class hardware and software product development, operational excellence, and customer obsession to empower a broader, more diverse audience of drone users, from <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/energy-and-utilities\">utility inspectors</a> to <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/public-safety\">first responders</a>, <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/national-security/tactical-isr\">soldiers in battlefield scenarios</a>, and <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions\">beyond</a>.</p><p style=\"min-height:1.5em\"><strong>About the role:</strong></p><p style=\"min-height:1.5em\">We are looking for interns for the Summer 2027 Season. The Hardware Ops - Quality team is responsible for the manufacturing quality ensuring all of Skydio’s production meets rigorous customer requirements. The quality operations the team supports enables Skydio’s autonomous drones and accessory products.. As a Quality Engineering Intern for our team, you will have the opportunity to help define and develop quality standards and practices for in…",
+			"descriptionPlain": "Skydio is the leading US drone company and the world leader in autonomous flight, the key technology for the future of drones and aerial mobility. The Skydio team combines deep expertise in artificial intelligence, best-in-class hardware and software product development, operational excellence, and customer obsession to empower a broader, more diverse audience of drone users, from utility inspectors https://www.skydio.com/solutions/energy-and-utilities to first responders https://www.skydio.com/solutions/public-safety, soldiers in battlefield scenarios https://www.skydio.com/solutions/national-security/tactical-isr, and beyond https://www.skydio.com/solutions.\n\nAbout the role:\n\nWe are looking for interns for the Summer 2027 Season. The Hardware Ops - Quality team is responsible for the manufacturing quality ensuring all of Skydio’s production meets rigorous customer requirements. The quality operations the team supports enables Skydio’s autonomous drones and accessory products.. As a Quality Engineering Intern for our team, you will have the opportunity to help define and develop quality standards and practices for internal teams and/or current & future products in a collaborative, fast-paced environment.\n\nHow you'll make an impact:\n\n - Root cause and resolve quality yield and customers facing product quality concerns.\n\n - Define, Measure, and Improve our quality metrics and analytics\n\n - Evaluate the performance and reliability of our products and factory quality systems.\n\n …",
+			"compensation": {
+				"compensationTierSummary": null,
+				"scrapeableCompensationSalarySummary": null,
+				"compensationTiers": [],
+				"summaryComponents": []
+			}
+		},
+		{
+			"id": "4957d615-fe24-46bb-91b8-0d6627902802",
+			"title": "Staff Product Manager, Fleet & Internal Tools",
+			"department": "R&D",
+			"team": "Product",
+			"employmentType": "FullTime",
+			"location": "San Mateo, California, United States",
+			"shouldDisplayCompensationOnJobPostings": false,
+			"secondaryLocations": [],
+			"publishedAt": "2026-08-14T20:19:06.040+00:00",
+			"isListed": true,
+			"isRemote": false,
+			"workplaceType": "OnSite",
+			"address": {
+				"postalAddress": {
+					"addressRegion": "California",
+					"addressCountry": "United States",
+					"addressLocality": "San Mateo"
+				}
+			},
+			"jobUrl": "https://jobs.ashbyhq.com/skydio/4957d615-fe24-46bb-91b8-0d6627902802",
+			"applyUrl": "https://jobs.ashbyhq.com/skydio/4957d615-fe24-46bb-91b8-0d6627902802/application",
+			"descriptionHtml": "<p style=\"min-height:1.5em\">Skydio is the leading US drone company and the world leader in autonomous flight, the key technology for the future of drones and aerial mobility. The Skydio team combines deep expertise in artificial intelligence, best-in-class hardware and software product development, operational excellence, and customer obsession to empower a broader, more diverse audience of drone users, from <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/energy-and-utilities\">utility inspectors</a> to <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/public-safety\">first responders</a>, <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions/national-security/tactical-isr\">soldiers in battlefield scenarios</a>, and <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.skydio.com/solutions\">beyond</a>.</p><p style=\"min-height:1.5em\"><strong>About the Role:</strong></p><p style=\"min-height:1.5em\">This Staff Product Manager is a highly strategic role that will shape the future of Fleet Management and Internal Tooling across the Skydio Cloud platform.   You’ll lead both the customer-facing fleet management software that powers our customers’ drone operations, along with the internal systems that make exceptional customer experiences possible. You’ll transform fragmented workflows, telemetry, service data, and real-world field challenges i…",
+			"descriptionPlain": "Skydio is the leading US drone company and the world leader in autonomous flight, the key technology for the future of drones and aerial mobility. The Skydio team combines deep expertise in artificial intelligence, best-in-class hardware and software product development, operational excellence, and customer obsession to empower a broader, more diverse audience of drone users, from utility inspectors https://www.skydio.com/solutions/energy-and-utilities to first responders https://www.skydio.com/solutions/public-safety, soldiers in battlefield scenarios https://www.skydio.com/solutions/national-security/tactical-isr, and beyond https://www.skydio.com/solutions.\n\nAbout the Role:\n\nThis Staff Product Manager is a highly strategic role that will shape the future of Fleet Management and Internal Tooling across the Skydio Cloud platform.   You’ll lead both the customer-facing fleet management software that powers our customers’ drone operations, along with the internal systems that make exceptional customer experiences possible. You’ll transform fragmented workflows, telemetry, service data, and real-world field challenges into a cohesive platform vision—and rally teams across Cloud, UX, hardware, firmware, operations, support, and go-to-market to bring it to life, from early discovery through launch and adoption.\n\n\nLocation:\n\nThis position is based onsite 5 days/week at our HQ in San Mateo, CA. We offer relocation assistance if needed.\n\n\n\nHow You’ll Make an Impact:\n\n - Own and evol…",
+			"compensation": {
+				"compensationTierSummary": null,
+				"scrapeableCompensationSalarySummary": null,
+				"compensationTiers": [],
+				"summaryComponents": []
+			}
+		}
+	],
+	"apiVersion": "1"
+}
