@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { grantsGovKeywords, requireDatabaseUrl, usajobsCredentials } from './config/env';
 import { extractGrantsGov } from './pipeline/extract';
 import {
-	inUnitedStates, normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, normalizeUsajobs, type NormalizedOpportunity,
+	inUnitedStates, normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, normalizeDevpost, normalizeUsajobs, type NormalizedOpportunity,
 } from './pipeline/normalize';
 import { dedupeStoredRows, loadOpportunities, unlinkDuplicate } from './pipeline/persist';
 import { ATS_BOARDS, ATS_BOARDS_SOURCE_NAME, atsBoardPrefix, extractAtsBoards } from './sources/ats-boards';
@@ -17,7 +17,7 @@ const USAGE = 'Usage: npm run ingest -w @radar/ingestion -- grants-gov [--keywor
 	+ '       npm run ingest -w @radar/ingestion -- freehire [--posted-within-days=7] [--max-results=N per query]\n'
 	+ '       npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]\n'
 	+ '       npm run ingest -w @radar/ingestion -- usajobs [--max-results=N per hiring path]\n'
-	+ '       npm run ingest -w @radar/ingestion -- dedupe [--apply | --unlink=<opportunity id>]'
+	+ '       npm run ingest -w @radar/ingestion -- dedupe [--apply | --unlink=<opportunity id>]\n'
 	+ '       npm run ingest -w @radar/ingestion -- devpost';
 
 type GrantsGovOptions = { keywords?: string; rows: number; maxResults?: number; noKeyword: boolean };

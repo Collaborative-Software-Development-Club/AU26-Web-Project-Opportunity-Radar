@@ -120,9 +120,6 @@ async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 			await db.insert(opportunityCategories).values({ opportunityId, categoryId }).onConflictDoNothing();
 		},
 
-		async setCompensationText(opportunityId, rawText, now) {
-			await db.insert(opportunityCompensation).values({ opportunityId, rawText })
-				.onConflictDoUpdate({ target: opportunityCompensation.opportunityId, set: { rawText, updatedAt: now } });
 		async replaceLocations(opportunityId, wanted) {
 			const ids = new Set<string>();
 			for (const location of wanted) {
@@ -371,5 +368,4 @@ export async function dedupeStoredRows(apply: boolean, store?: DedupeStore) {
 export async function unlinkDuplicate(id: string, store?: DedupeStore): Promise<void> {
 	const persistence = store ?? await createDatabaseStore();
 	if (!await persistence.exemptFromDedupe(id)) throw new Error(`No opportunity has the id ${id}.`);
-}
 }
