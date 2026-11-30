@@ -1,4 +1,5 @@
 import { Heart } from "lucide-react";
+import type { ReactNode } from "react";
 import { OpportunityPopoutLink } from "@/features/opportunities/components/opportunity-popout-link";
 import { useOpenPopoutOnCardClick } from "@/features/opportunities/hooks/use-opportunity-popouts";
 import { useSaved } from "@/features/saved/use-saved";
@@ -12,6 +13,7 @@ type OpportunityCardProps =
     // A category slug; unknown slugs get the neutral icon and badge.
     category: string;
     opportunityId: string;
+    trailing?: ReactNode;
 }
 
 const icons: Record<string, string> =
@@ -50,6 +52,7 @@ export function OpportunityCard(props: OpportunityCardProps)
                 </p>
             </div>
             <SaveHeart id={props.opportunityId} title={props.title} />
+            {props.trailing}
         </article>
     )
 }

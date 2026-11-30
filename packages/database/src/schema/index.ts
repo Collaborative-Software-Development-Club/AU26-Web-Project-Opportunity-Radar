@@ -11,6 +11,7 @@ export * from './opportunity-locations';
 export * from './opportunity-fields';
 export * from './opportunity-education-levels';
 export * from './saved-opportunities';
+export * from './applied-opportunities';
 export * from './user-categories';
 export * from './user-locations';
 export * from './user-fields';

@@ -7,6 +7,7 @@ import { opportunitiesRouter } from './modules/opportunities/opportunities.route
 import { lookupsRouter } from './modules/lookups/lookups.routes';
 import { organizationsRouter } from './modules/organizations/organizations.routes';
 import { savedRouter } from './modules/saved/saved.routes';
+import { appliedRouter } from './modules/applied/applied.routes';
 import { errorHandler } from './middleware/error-handler';
 import { enforceAuthorizedParty } from './middleware/auth';
 import { clerkWebhookRouter } from './webhooks/clerk/clerk.routes';
@@ -26,5 +27,6 @@ app.use('/api/opportunities', opportunitiesRouter);
 app.use('/api/lookups', lookupsRouter);
 app.use('/api/organizations', organizationsRouter);
 app.use('/api/saved', savedRouter);
+app.use('/api/applied', appliedRouter);
 app.use((_req, res) => { res.status(404).json({ error: 'Route not implemented.' }); });
 app.use(errorHandler);

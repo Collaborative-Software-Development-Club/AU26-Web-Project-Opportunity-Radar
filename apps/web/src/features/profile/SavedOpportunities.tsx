@@ -13,7 +13,7 @@ const OTHER = { slug: "other", label: "Other" };
 const UPCOMING_COUNT = 4;
 
 // An opportunity's first category decides its section, icon and badge colour.
-function categoryOf(opportunity: OpportunityView) {
+export function categoryOf(opportunity: OpportunityView) {
   const [first] = opportunity.categories;
   return first ? discoveryCategoryFor(first) : OTHER;
 }

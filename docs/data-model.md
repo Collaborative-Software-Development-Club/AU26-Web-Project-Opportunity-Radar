@@ -14,6 +14,7 @@ migration commands.
 | fields / opportunity_fields | Many-to-many academic/professional fields. The seed creates 15: Computer Science, Engineering, Business, Data Science, Public Health, Healthcare, Design, Education, Science, Legal, Skilled Trades, Hospitality and Retail, Customer Support, Social Services and Public Safety. Freehire ingestion maps `enrichment.category` to one of them and replaces the links each run, with none for `other`, `design`, `support` or an unknown value. No Freehire category maps to Public Health or Customer Support. It finds a field by slug and inserts a missing one, so a database seeded with only the first five gets the other ten as postings arrive |
 | education_levels / opportunity_education_levels | Many-to-many education eligibility; no education slug. The levels are High School, Associate, Bachelor, Master and PhD (see "Education levels" below). Freehire ingestion links every level the posting text names, preferred degrees included, and the level of `enrichment.education_level`, and replaces the links each run. A college class year in a student context ("rising junior") counts as Bachelor |
 | saved_opportunities | User bookmarks; composite user/opportunity primary key |
+| applied_opportunities | Opportunities a user said they applied to; composite user/opportunity primary key |
 | user_categories / user_locations / user_fields / user_education_levels | Many-to-many user preferences against the same lookup tables |
 
 All junctions have composite primary keys. Opportunity junctions cascade when the

@@ -12,6 +12,7 @@ import { opportunityLocations } from './opportunity-locations';
 import { opportunityFields } from './opportunity-fields';
 import { opportunityEducationLevels } from './opportunity-education-levels';
 import { savedOpportunities } from './saved-opportunities';
+import { appliedOpportunities } from './applied-opportunities';
 import { userCategories } from './user-categories';
 import { userLocations } from './user-locations';
 import { userFields } from './user-fields';
@@ -19,6 +20,7 @@ import { userEducationLevels } from './user-education-levels';
 
 export const usersRelations = relations(users, ({ many }) => ({
   savedOpportunities: many(savedOpportunities),
+  appliedOpportunities: many(appliedOpportunities),
   categories: many(userCategories),
   locations: many(userLocations),
   fields: many(userFields),
@@ -37,6 +39,7 @@ export const opportunitiesRelations = relations(opportunities, ({ one, many }) =
   fields: many(opportunityFields),
   educationLevels: many(opportunityEducationLevels),
   savedOpportunities: many(savedOpportunities),
+  appliedOpportunities: many(appliedOpportunities),
 }));
 
 export const opportunityCompensationRelations = relations(opportunityCompensation, ({ one }) => ({
@@ -88,6 +91,11 @@ export const opportunityEducationLevelsRelations = relations(opportunityEducatio
 export const savedOpportunitiesRelations = relations(savedOpportunities, ({ one }) => ({
   user: one(users, { fields: [savedOpportunities.userId], references: [users.id] }),
   opportunity: one(opportunities, { fields: [savedOpportunities.opportunityId], references: [opportunities.id] }),
+}));
+
+export const appliedOpportunitiesRelations = relations(appliedOpportunities, ({ one }) => ({
+  user: one(users, { fields: [appliedOpportunities.userId], references: [users.id] }),
+  opportunity: one(opportunities, { fields: [appliedOpportunities.opportunityId], references: [opportunities.id] }),
 }));
 
 export const userCategoriesRelations = relations(userCategories, ({ one }) => ({

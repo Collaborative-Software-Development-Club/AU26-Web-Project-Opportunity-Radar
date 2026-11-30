@@ -43,6 +43,13 @@
       "when": 1795897786854,
       "tag": "0005_five_education_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796081229448,
+      "tag": "0006_applied_opportunities",
+      "breakpoints": true
     }
   ]
 }
