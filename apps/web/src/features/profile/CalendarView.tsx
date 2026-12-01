@@ -1,9 +1,8 @@
 
 import { OpportunityView } from "@radar/contracts"
-import { Calendar, CalendarDayButton } from "@/components/ui/calendar"
+import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent } from "@/components/ui/card"
 import { Link } from "react-router"
-import React from "react"
 
 
 export function CalendarView({
@@ -11,7 +10,6 @@ export function CalendarView({
 }:{
     opportunities?: OpportunityView[]
 }) {
-    const [date, setDate] = React.useState<Date | undefined>(new Date())
 
 
 
@@ -19,8 +17,6 @@ export function CalendarView({
         <Card className="w-full min-w-0 p-0">
       <CardContent className="p-0">
         <Calendar
-          mode="single"
-          selected={date}
           numberOfMonths={1}
           captionLayout="dropdown"
           endMonth={new Date(new Date().getFullYear() + 10, 11, 1)}
@@ -31,20 +27,20 @@ export function CalendarView({
             },
           }}
           components={{
-            DayButton: ({ children, modifiers, day, ...props }) => {
+            Day: ({ children, modifiers, day, ...props }) => {
               const dayOpportunities = (opportunities ?? []).filter((opportunity) => {
                 if (!opportunity.applicationDeadline) return false
 
-                const deadline = new Date(String(opportunity.applicationDeadline))
+                const deadline = new Date(opportunity.applicationDeadline)
                 return (
-                  deadline.getFullYear() === day.date.getFullYear() &&
-                  deadline.getMonth() === day.date.getMonth() &&
-                  deadline.getDate() === day.date.getDate()
+                  deadline.getUTCFullYear() === day.date.getFullYear() &&
+                  deadline.getUTCMonth() === day.date.getMonth() &&
+                  deadline.getUTCDate() === day.date.getDate()
                 )
               })
 
               return (
-                <CalendarDayButton day={day} modifiers={modifiers} {...props}>
+                <td {...props}>
                   {children}
                   {!modifiers.outside && (
                     <span className="flex flex-col">
@@ -59,7 +55,7 @@ export function CalendarView({
                       ))}
                     </span>
                   )}
-                </CalendarDayButton>
+                </td>
               )
             },
           }}

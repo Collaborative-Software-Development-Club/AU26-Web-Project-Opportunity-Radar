@@ -99,7 +99,7 @@ function ProfileContent() {
             </Button>
           </div>
           
-          {isCalendarView ? 
+          {isCalendarView && opportunities?.length && !saved.error ? 
             <CalendarView opportunities={opportunities}></CalendarView>
           : 
             <SavedOpportunities opportunities={opportunities} error={saved.error} retry={saved.retry} />
