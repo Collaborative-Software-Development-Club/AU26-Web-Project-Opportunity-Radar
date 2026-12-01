@@ -52,7 +52,7 @@ export function CalendarView({
                         <Link
                           key={opportunity.id}
                           to={`/opportunities/${opportunity.id}`}
-                          className="truncate text-[10px] text-wrap text-primary underline-offset-2 hover:underline text-gray-700"
+                          className="truncate text-[10px] text-wrap text-primary rounded-lg border bg-olive-300 p-1 underline-offset-2 hover:underline text-gray-700"
                         >
                           {opportunity.title}
                         </Link>
