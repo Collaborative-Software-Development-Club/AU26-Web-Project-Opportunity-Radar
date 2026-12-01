@@ -2,9 +2,9 @@
 import { OpportunityView } from "@radar/contracts"
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar"
 import { Card, CardContent } from "@/components/ui/card"
+import { Link } from "react-router"
 import React from "react"
-import { OpportunityCard } from "./OpportunityCard"
-import { badgeClassFor } from "../opportunities/discovery-categories"
+
 
 export function CalendarView({
     opportunities
@@ -13,23 +13,18 @@ export function CalendarView({
 }) {
     const [date, setDate] = React.useState<Date | undefined>(new Date())
 
-  const toDateKey = (value: string | Date) => {
-    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
-      return value.slice(0, 10)
-    }
-    const parsed = value instanceof Date ? value : new Date(value)
-    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`
-  }
+
 
     return (
-        <Card className="mx-auto w-fit p-0">
+        <Card className="w-full min-w-0 p-0">
       <CardContent className="p-0">
         <Calendar
           mode="single"
           selected={date}
           numberOfMonths={1}
           captionLayout="dropdown"
-          className="[--cell-size:--spacing(20)] md:[--cell-size:--spacing(20)]"
+          endMonth={new Date(new Date().getFullYear() + 10, 11, 1)}
+          className="rounded-lg border w-full min-w-0 [&_.rdp-months]:w-full [&_.rdp-month]:w-full [&_.rdp-week]:w-full [&_.rdp-day_button]:!w-full [--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
           formatters={{
             formatMonthDropdown: (date) => {
               return date.toLocaleString("default", { month: "long" })
@@ -37,24 +32,31 @@ export function CalendarView({
           }}
           components={{
             DayButton: ({ children, modifiers, day, ...props }) => {
-              const dayOpportunities = opportunities?.filter((opportunity) => {
-                const deadline = (opportunity as OpportunityView & { deadline?: string | Date }).deadline
-                return deadline != null && toDateKey(deadline) === toDateKey(day.date)
+              const dayOpportunities = (opportunities ?? []).filter((opportunity) => {
+                if (!opportunity.applicationDeadline) return false
+
+                const deadline = new Date(String(opportunity.applicationDeadline))
+                return (
+                  deadline.getFullYear() === day.date.getFullYear() &&
+                  deadline.getMonth() === day.date.getMonth() &&
+                  deadline.getDate() === day.date.getDate()
+                )
               })
 
               return (
                 <CalendarDayButton day={day} modifiers={modifiers} {...props}>
                   {children}
                   {!modifiers.outside && (
-                    <span className="flex flex-col gap-3">
-                      Hello
-                        {/* {dayOpportunities?.map((opportunity, index) => (
-                          <OpportunityCard
-                            key={opportunity.id}
-                            opportunity={opportunity}
-                            badgeClass={badgeClassFor(opportunity.categories)}
-                          />
-                        ))} */}
+                    <span className="flex flex-col">
+                      {dayOpportunities.map((opportunity) => (
+                        <Link
+                          key={opportunity.id}
+                          to={`/opportunities/${opportunity.id}`}
+                          className="truncate text-[10px] text-wrap text-primary underline-offset-2 hover:underline text-gray-700"
+                        >
+                          {opportunity.title}
+                        </Link>
+                      ))}
                     </span>
                   )}
                 </CalendarDayButton>
@@ -64,9 +66,5 @@ export function CalendarView({
         />
       </CardContent>
     </Card>
-
-        
     )
-
-    
 }
