@@ -44,7 +44,7 @@ export function AppliedProvider({ children }: { children: ReactNode }) {
     });
 
   const setApplied = (id: string, applied: boolean) => {
-    if (!isSignedIn || ids.has(id) === applied) return;
+    if (!isSignedIn) return;
     mark(id, applied);
     const request = (queues.current.get(id) ?? Promise.resolve())
       .then(() => (applied ? api.applied.add(id) : api.applied.remove(id)))
