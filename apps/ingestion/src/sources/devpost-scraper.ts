@@ -4,7 +4,7 @@ import { politeFetch } from './politeFetch';
 
 const SOURCE_NAME = 'devpost';
 const API_URL = 'https://devpost.com/api/hackathons';
-const MAX_PAGES = 5;
+const MAX_PAGES = 20;
 
 /** The subset of Devpost's hackathon JSON that we use. */
 type DevpostHackathon = {
@@ -61,7 +61,7 @@ export class DevpostScraper implements Scraper {
             if (countHackathons(body) === 0) {
                 break;
             }
-            for (const opportunity of parseDevpost(body, pageUrl)) {
+            for (const opportunity of parseDevpost(body)) {
                 byId.set(opportunity.externalId, opportunity);
             }
         }
@@ -72,9 +72,8 @@ export class DevpostScraper implements Scraper {
 /**
  * Parses a Devpost API response body into RawOpportunity objects.
  * @param body The JSON response text.
- * @param url The URL that was requested.
  */
-export function parseDevpost(body: string, url: string): RawOpportunity[] {
+export function parseDevpost(body: string): RawOpportunity[] {
     let hackathons: DevpostHackathon[];
     try {
         hackathons = JSON.parse(body).hackathons ?? [];
@@ -105,7 +104,7 @@ export function parseDevpost(body: string, url: string): RawOpportunity[] {
         results.push({
             sourceType: 'api',
             sourceName: SOURCE_NAME,
-            sourceUrl: url,
+            sourceUrl: h.url,
             externalId: String(h.id),
             title,
             description,

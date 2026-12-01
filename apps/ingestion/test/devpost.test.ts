@@ -7,14 +7,11 @@ import { loadOpportunities, type OpportunityStore } from '../src/pipeline/persis
 import type { NormalizedOpportunity } from '../src/pipeline/normalize';
 import { normalizeDevpost } from '../src/pipeline/normalize';
 
-const PAGE_URL =
-  'https://devpost.com/api/hackathons?page=1&status[]=upcoming&status[]=open&order_by=deadline';
-
 const FIXTURE_PATH = fileURLToPath(new URL('./fixtures/devpost-page1.json', import.meta.url));
 
 // Parse once; the fixture tests read from the same saved JSON (no network).
 const body = readFileSync(FIXTURE_PATH, 'utf8');
-const results = parseDevpost(body, PAGE_URL);
+const results = parseDevpost(body);
 const rawHackathons: { id?: number; title?: string; url?: string; open_state?: string }[] =
   JSON.parse(body).hackathons;
 
@@ -42,7 +39,7 @@ describe('parseDevpost (saved page 1)', () => {
     assert.equal(first.externalId, String(raw.id));
     assert.equal(first.sourceType, 'api');
     assert.equal(first.sourceName, 'devpost');
-    assert.equal(first.sourceUrl, PAGE_URL);
+    assert.equal(first.sourceUrl, raw.url);
   });
 
   it('returns well-formed records', () => {
@@ -71,7 +68,7 @@ describe('parseDevpost (saved page 1)', () => {
 
   it('produces stable, unique IDs', () => {
     const idsFirstRun = results.map((r) => r.externalId);
-    const idsSecondRun = parseDevpost(body, PAGE_URL).map((r) => r.externalId);
+    const idsSecondRun = parseDevpost(body).map((r) => r.externalId);
 
     assert.deepEqual(idsSecondRun, idsFirstRun);
     assert.equal(new Set(idsFirstRun).size, results.length);
@@ -80,30 +77,29 @@ describe('parseDevpost (saved page 1)', () => {
 
 describe('parseDevpost (edge cases)', () => {
   it('skips ended hackathons', () => {
-    assert.equal(parseDevpost(make({ open_state: 'ended' }), PAGE_URL).length, 0);
+    assert.equal(parseDevpost(make({ open_state: 'ended' })).length, 0);
   });
 
   it('skips records missing an id, title, or url', () => {
-    assert.equal(parseDevpost(make({ id: undefined }), PAGE_URL).length, 0);
-    assert.equal(parseDevpost(make({ title: '   ' }), PAGE_URL).length, 0);
-    assert.equal(parseDevpost(make({ url: undefined }), PAGE_URL).length, 0);
+    assert.equal(parseDevpost(make({ id: undefined })).length, 0);
+    assert.equal(parseDevpost(make({ title: '   ' })).length, 0);
+    assert.equal(parseDevpost(make({ url: undefined })).length, 0);
   });
 
   it('returns [] for malformed JSON or a missing hackathons key', () => {
-    assert.deepEqual(parseDevpost('not json', PAGE_URL), []);
-    assert.deepEqual(parseDevpost('{}', PAGE_URL), []);
+    assert.deepEqual(parseDevpost('not json'), []);
+    assert.deepEqual(parseDevpost('{}'), []);
   });
 
   it('extracts the prize from its HTML wrapper', () => {
     const [r] = parseDevpost(
       make({ prize_amount: '$<span data-currency-value>10,000</span>' }),
-      PAGE_URL,
     );
     assert.equal(r!.compensation, '$10,000 in prizes');
   });
 
   it('omits compensation for a zero prize', () => {
-    const [r] = parseDevpost(make({ prize_amount: '$<span data-currency-value>0</span>' }), PAGE_URL);
+    const [r] = parseDevpost(make({ prize_amount: '$<span data-currency-value>0</span>' }));
     assert.equal(r!.compensation, undefined);
   });
 
@@ -115,18 +111,17 @@ describe('parseDevpost (edge cases)', () => {
         invite_only: true,
         themes: [{ name: 'Web' }, { name: 'AI' }],
       }),
-      PAGE_URL,
     );
     assert.equal(r!.description, 'Hosted by OSU · Columbus, OH · Invite only · Themes: Web, AI');
   });
 
   it('leaves description undefined when there is nothing to say', () => {
-    const [r] = parseDevpost(make(), PAGE_URL);
+    const [r] = parseDevpost(make());
     assert.equal(r!.description, undefined);
   });
 
   it('passes the raw submission window through as the deadline', () => {
-    const [r] = parseDevpost(make({ submission_period_dates: 'Oct 20 - Nov 25, 2026' }), PAGE_URL);
+    const [r] = parseDevpost(make({ submission_period_dates: 'Oct 20 - Nov 25, 2026' }));
     assert.equal(r!.deadline, 'Oct 20 - Nov 25, 2026');
   });
 });
@@ -134,7 +129,7 @@ describe('parseDevpost (edge cases)', () => {
 describe('normalizeDevpost deadlines', () => {
   const NOW = new Date('2026-11-23T12:00:00Z');
   const deadlineFor = (dates: string | undefined) => {
-    const [raw] = parseDevpost(make({ submission_period_dates: dates }), PAGE_URL);
+    const [raw] = parseDevpost(make({ submission_period_dates: dates }));
     return normalizeDevpost(raw!, NOW).applicationDeadline;
   };
 
@@ -160,14 +155,14 @@ describe('normalizeDevpost deadlines', () => {
   });
 
   it('marks past windows expired and future ones active', () => {
-    const past = parseDevpost(make({ submission_period_dates: 'Oct 01 - 05, 2026' }), PAGE_URL)[0]!;
-    const future = parseDevpost(make({ submission_period_dates: 'Dec 01 - 05, 2026' }), PAGE_URL)[0]!;
+    const past = parseDevpost(make({ submission_period_dates: 'Oct 01 - 05, 2026' }))[0]!;
+    const future = parseDevpost(make({ submission_period_dates: 'Dec 01 - 05, 2026' }))[0]!;
     assert.equal(normalizeDevpost(past, NOW).status, 'expired');
     assert.equal(normalizeDevpost(future, NOW).status, 'active');
   });
 
   it('builds a slug-safe slug and the hackathon category', () => {
-    const [raw] = parseDevpost(make({ id: 12345 }), PAGE_URL);
+    const [raw] = parseDevpost(make({ id: 12345 }));
     const n = normalizeDevpost(raw!, NOW);
     assert.equal(n.slug, 'devpost-12345');
     assert.deepEqual(n.category, { slug: 'hackathon', name: 'Hackathon' });
@@ -262,7 +257,7 @@ function memoryStore() {
 
 describe('repeated scheduled runs', () => {
   const runAt = async (store: OpportunityStore, now: Date, ...items: object[]) => {
-    const raw = parseDevpost(pageBody(...items), PAGE_URL);
+    const raw = parseDevpost(pageBody(...items));
     return loadOpportunities('devpost', raw.map((r) => normalizeDevpost(r, now)), store, now);
   };
 

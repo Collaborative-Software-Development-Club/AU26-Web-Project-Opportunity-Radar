@@ -50,7 +50,7 @@ Run a source with `npm run ingest -w @radar/ingestion -- <source> [options]`. Ev
 
 - **Access Method:** Node's fetch to get JSON from Devpost's public hackathons API (not the HTML page at <https://devpost.com/hackathons>), then `JSON.parse`. Cheerio is only used to strip the HTML wrapper from the prize amount.
 
-- **Rate Limit:** 1-second wait for pages after the first, limit of 5 pages. Paging stops early when Devpost returns an empty page. A response that isn't Devpost's JSON throws, so a blocked run fails instead of looking empty.
+- **Rate Limit:** 1-second wait for pages after the first, limit of 20 pages. Paging stops early when Devpost returns an empty page. A response that isn't Devpost's JSON throws, so a blocked run fails instead of looking empty.
 
 - **Field Mapping:**
 
