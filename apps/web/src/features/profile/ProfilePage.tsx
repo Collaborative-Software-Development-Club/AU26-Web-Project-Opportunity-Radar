@@ -9,6 +9,7 @@ import { SavedOpportunities, UpcomingDeadlines } from './SavedOpportunities'
 import { useState } from 'react'
 import { EditProfile } from './EditProfile'
 
+
 export function ProfilePage() {
   return (
 
@@ -39,6 +40,7 @@ function initials(name: string) {
 function ProfileContent() {
   const [isEditing, setIsEditing] = useState(false)
   const { data: user, error: userError, retry: refreshProfile } = useApiQuery('me', (api, signal) => api.users.me({ signal }))
+  
   // shortcut: tabs, sections and Upcoming use the newest 100 saves; add a category filter to /api/saved when users save more.
   const saved = useApiQuery('saved', (api, signal) => api.saved.list({ limit: 100 }, { signal }))
   const opportunities = saved.data?.data.map((item) => item.opportunity)
