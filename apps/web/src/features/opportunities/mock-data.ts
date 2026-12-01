@@ -34,8 +34,8 @@ const FIELDS = {
 } satisfies Record<string, FieldView>;
 
 const EDUCATION_LEVELS = {
-  undergraduate: { id: 1, name: "Undergraduate", sortOrder: 1 },
-  graduate: { id: 2, name: "Graduate", sortOrder: 2 },
+  undergraduate: { id: 1, name: "Bachelor", sortOrder: 1 },
+  graduate: { id: 2, name: "Master", sortOrder: 2 },
 } satisfies Record<string, EducationLevelView>;
 
 function location(n: number, city: string, stateRegion: string): LocationView {

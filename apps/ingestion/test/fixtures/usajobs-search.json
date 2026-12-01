@@ -1,0 +1,778 @@
+{
+ "_comment": "Cut from live Search API responses read on 2026-11-28 (HiringPath=student and HiringPath=graduates, Fields=Full): public posting data only, the keys the normalizer reads, long text and location lists shortened. 886646400 and 887073900 are in both paths.",
+ "student": {
+  "LanguageCode": "EN",
+  "SearchParameters": {},
+  "SearchResult": {
+   "SearchResultCount": 5,
+   "SearchResultCountAll": 5,
+   "SearchResultItems": [
+    {
+     "MatchedObjectId": "893042500",
+     "MatchedObjectDescriptor": {
+      "PositionID": "JD-1-2027-0002",
+      "PositionTitle": "Student Trainee (Data Scientist) Pathways Intern",
+      "PositionURI": "https://www.usajobs.gov:443/job/893042500",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/893042500"
+      ],
+      "PositionLocationDisplay": "Multiple Locations",
+      "PositionLocation": [
+       {
+        "LocationName": "Washington, District of Columbia",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "District of Columbia",
+        "CityName": "Washington, District of Columbia"
+       },
+       {
+        "LocationName": "Woburn, Massachusetts",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "Massachusetts",
+        "CityName": "Woburn, Massachusetts"
+       }
+      ],
+      "OrganizationName": "Office of Inspector General",
+      "DepartmentName": "Department of Transportation",
+      "JobCategory": [
+       {
+        "Name": "Mathematics And Statistics Student Trainee",
+        "Code": "1599"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "GS"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "Not-To-Exceed September 30, 2027, but may be extended without further posting.",
+        "Code": "15328"
+       }
+      ],
+      "QualificationSummary": "Qualifying experience may be obtained in the private or public sector. Experience refers to paid and unpaid experience, including volunteer work done through National Service programs (e.g., Peace Corps, AmeriCorps) and other organizations (e.g., professional; philanthropic, religious/spiritual; community; student, social). Volunteer work helps build critical competencies, knowledge, and skills and can provide valuable training and experience that translates directly to paid employment. You will receive credit for all qualifying experience, including volunteer experience. Additional …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "57150",
+        "MaximumRange": "75059",
+        "RateIntervalCode": "PA",
+        "Description": "Per Year"
+       }
+      ],
+      "PublicationStartDate": "2026-11-16T00:00:00.0000",
+      "ApplicationCloseDate": "2026-12-15T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "The Office of Inspector General (OIG), works within the U. S. Department of Transportation (DOT) to promote efficiency and effectiveness, and prevent or stop waste, fraud and abuse in departmental programs. We do this through audits and investigations. OIG also consults with the Congress about …",
+        "MajorDuties": [
+         "The incumbent supports OIG analytical work while receiving training, mentoring, and detailed review from supervisors and senior analytical staff. Duties include, but are not limited to, the …"
+        ],
+        "Education": "Mandatory Education Requirements: You must either possess A or B to meet the educational requirements for this position. Degree: Mathematics, statistics, computer science, data science or field directly related to the position. The degree must be in a major field of study (at least at the …",
+        "LowGrade": "07",
+        "HighGrade": "07",
+        "HiringPath": [
+         "student"
+        ],
+        "TeleworkEligible": false,
+        "RemoteIndicator": false
+       }
+      }
+     }
+    },
+    {
+     "MatchedObjectId": "889003500",
+     "MatchedObjectDescriptor": {
+      "PositionID": "SURF-2027-0001",
+      "PositionTitle": "Summer Undergraduate Research Fellowship (SURF) Program - Gaithersburg, MD (STEM and Related Fields)",
+      "PositionURI": "https://www.usajobs.gov:443/job/889003500",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/889003500"
+      ],
+      "PositionLocationDisplay": "Gaithersburg, Maryland",
+      "PositionLocation": [
+       {
+        "LocationName": "Gaithersburg, Maryland",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "Maryland",
+        "CityName": "Gaithersburg, Maryland"
+       }
+      ],
+      "OrganizationName": "National Institute of Standards and Technology",
+      "DepartmentName": "Department of Commerce",
+      "JobCategory": [
+       {
+        "Name": "Physical Science Student Trainee",
+        "Code": "1399"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "ZP"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "SURF is a full-time appointment. Main program: June 2 to Aug 13, 2027. Appts to accommodate various academic schedules are available: 9-weeks, June 14-Aug 13; 11-weeks, June 14-Aug 27. Participants are guest researchers and not federal employees.",
+        "Code": "15328"
+       }
+      ],
+      "QualificationSummary": "We are looking for students interested in gaining valuable, hands-on experience working with cutting-edge technology in one of the world's leading research organizations. Additional preference will be given to students who possess the following qualities: Strong computer and laboratory skills A high level of motivation and a positive inquisitive workplace demeanor Interest in conducting technical research in a federal laboratory in Gaithersburg, MD Interest in pursuing a science, technology, engineering, or mathematics (STEM) graduate degree (M.S. or Ph.D.) Ability to commit to eleven (11) …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "6390",
+        "MaximumRange": "7810",
+        "RateIntervalCode": "ST",
+        "Description": "Student Stipend Paid"
+       }
+      ],
+      "PublicationStartDate": "2026-10-16T00:00:00.0000",
+      "ApplicationCloseDate": "2027-01-26T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "The National Institute of Standards and Technology (NIST) seeks undergraduate students for the Summer Undergraduate Research Fellowship (SURF) program. This vacancy announcement is for in-person fellowships in Gaithersburg, MD. An additional vacancy announcement is open for in-person fellowships in …",
+        "MajorDuties": [
+         "The SURF program provides research opportunities for students to work with internationally known NIST scientists and engineers, to expose them to cutting-edge research and promote the pursuit of …"
+        ],
+        "Education": "Currently enrolled as a full-time undergraduate (first-year, sophomore, junior, or senior) degree-seeking student at an accredited 2-year or 4-year college or university in the U.S. or U.S. territories Strongly preferred to be an undergraduate majoring in a STEM discipline including but not limited …",
+        "LowGrade": "0",
+        "HighGrade": "0",
+        "HiringPath": [
+         "public",
+         "student"
+        ],
+        "TeleworkEligible": false,
+        "RemoteIndicator": false
+       }
+      }
+     }
+    },
+    {
+     "MatchedObjectId": "869474800",
+     "MatchedObjectDescriptor": {
+      "PositionID": "DE-12955820-26-AB",
+      "PositionTitle": "Graduate Student Research Assistant",
+      "PositionURI": "https://www.usajobs.gov:443/job/869474800",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/869474800"
+      ],
+      "PositionLocationDisplay": "Anywhere in the U.S. (remote job)",
+      "PositionLocation": [
+       {
+        "LocationName": "Anywhere in the U.S. (remote job), United States",
+        "CountryCode": "United States",
+        "CityName": "Anywhere in the U.S. (remote job), United States"
+       }
+      ],
+      "OrganizationName": "Judicial Branch Headquarters",
+      "DepartmentName": "Judicial Branch",
+      "JobCategory": [
+       {
+        "Name": "Operations Research",
+        "Code": "1515"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "AD"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "Fall, Spring, or Summer semester",
+        "Code": "15318"
+       }
+      ],
+      "QualificationSummary": "Currently enrolled and seeking a graduate degree in a social or behavioral science discipline such as psychology, sociology, or political science at an accredited educational institution, on a full-time basis; Experience working in a research environment either as a paid employee, intern, or volunteer, or as part of a graduate school program; Knowledge of statistical programs such as SAS, SPSS, STATA, and R; Knowledge of database management programs such as Excel, Access, or FileMaker; Strong writing skills; and Strong interpersonal and communication skills, including the ability to work …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "21.36",
+        "MaximumRange": "24.04",
+        "RateIntervalCode": "PH",
+        "Description": "Per Hour"
+       }
+      ],
+      "PublicationStartDate": "2026-05-27T00:00:00.0000",
+      "ApplicationCloseDate": "2027-05-26T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "The Federal Judicial Center (Center) is the federal courts' agency for research and continuing education. Congress established the Center in 1967 as a separate organization within the federal judicial system at the request of the Judicial Conference of the United States. A nine-member board, …",
+        "MajorDuties": [
+         "The Research Division undertakes empirical research related to the operation of the federal courts, often at the request of the Judicial Conference of the United States and its committees, specific …"
+        ],
+        "Education": "Currently enrolled and seeking a graduate degree in a social or behavioral science discipline such as psychology, sociology, or political science at an accredited educational institution, on a full-time basis.",
+        "LowGrade": "00",
+        "HighGrade": "00",
+        "HiringPath": [
+         "student"
+        ],
+        "TeleworkEligible": false,
+        "RemoteIndicator": true
+       }
+      }
+     }
+    },
+    {
+     "MatchedObjectId": "886646400",
+     "MatchedObjectDescriptor": {
+      "PositionID": "CCCM-26-13075836-HON",
+      "PositionTitle": "Honors Program Law Clerk (Non-Tax) (J.D. Students)",
+      "PositionURI": "https://www.usajobs.gov:443/job/886646400",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/886646400"
+      ],
+      "PositionLocationDisplay": "Multiple Locations",
+      "PositionLocation": [
+       {
+        "LocationName": "Los Angeles, California",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "California",
+        "CityName": "Los Angeles, California"
+       },
+       {
+        "LocationName": "San Francisco, California",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "California",
+        "CityName": "San Francisco, California"
+       },
+       {
+        "LocationName": "Washington, District of Columbia",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "District of Columbia",
+        "CityName": "Washington, District of Columbia"
+       }
+      ],
+      "OrganizationName": "Internal Revenue Service",
+      "DepartmentName": "Department of the Treasury",
+      "JobCategory": [
+       {
+        "Name": "Law Clerk",
+        "Code": "0904"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "GS"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "14 Months - This temporary Law Clerk appointment may be converted to a permanent Attorney appointment after admittance to a state bar association 14 months from starting.",
+        "Code": "15318"
+       }
+      ],
+      "QualificationSummary": "Who May Apply: Law School Students and Recent Law School Graduates who are eligible for participation in the IRS Chief Counsel Honors Program Third-year law students who will graduate from an ABA accredited law school by the Graduation Requirement Date: September 30, 2027 OR Recent law school graduates from an ABA accredited law school, who, within 9 months of graduating law school, began participating in eligibility preserving activities. Eligibility Preserving Activities are defined as: Full-time activities starting after law school graduation that can preserve a law school graduate's …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "78972",
+        "MaximumRange": "121371",
+        "RateIntervalCode": "PA",
+        "Description": "Per Year"
+       }
+      ],
+      "PublicationStartDate": "2026-09-28T00:00:00.0000",
+      "ApplicationCloseDate": "2026-12-11T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "Office of Chief Counsel, IRS, seeks enthusiastic individuals to serve taxpayers fairly and with integrity by providing correct and impartial interpretation of the internal revenue laws and the highest quality legal advice and representation for the IRS. To learn more, click the links below: IRS …",
+        "MajorDuties": [
+         "The IRS Office of Chief Counsel's Honors Program is a highly competitive program available primarily to third-year law students. The program offers entry level positions that provide the opportunity …"
+        ],
+        "Education": "All applicants must be attending or graduated from an ABA-accredited law school. A college or university degree generally must be from an accredited (or pre-accredited) college or university recognized by the U.S. Department of Education. For a list of schools which meet these criteria, please …",
+        "LowGrade": "11",
+        "HighGrade": "11",
+        "HiringPath": [
+         "graduates",
+         "student"
+        ],
+        "TeleworkEligible": true,
+        "RemoteIndicator": false
+       }
+      }
+     }
+    },
+    {
+     "MatchedObjectId": "887073900",
+     "MatchedObjectDescriptor": {
+      "PositionID": "K-27-DHA-13075523-BJM",
+      "PositionTitle": "Computer Scientist",
+      "PositionURI": "https://www.usajobs.gov:443/job/887073900",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/887073900"
+      ],
+      "PositionLocationDisplay": "Multiple Locations",
+      "PositionLocation": [
+       {
+        "LocationName": "Maxwell AFB, Alabama",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "Alabama",
+        "CityName": "Maxwell AFB, Alabama"
+       },
+       {
+        "LocationName": "Davis Monthan AFB, Arizona",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "Arizona",
+        "CityName": "Davis Monthan AFB, Arizona"
+       },
+       {
+        "LocationName": "Edwards AFB, California",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "California",
+        "CityName": "Edwards AFB, California"
+       }
+      ],
+      "OrganizationName": "Air Force Civilian Career Training",
+      "DepartmentName": "Department of the Air Force",
+      "JobCategory": [
+       {
+        "Name": "Computer Science",
+        "Code": "1550"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "GS"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "",
+        "Code": "15328"
+       }
+      ],
+      "QualificationSummary": "BASIC REQUIREMENT A bachelor's degree in operations research; or at least 24 semester hours in a combination of operations research, mathematics, probability, statistics, mathematical logic, science, or subject-matter courses requiring substantial competence in college-level mathematics or statistics. At least 3 of the 24 semester hours must have been in calculus. You may qualify if you meet one of the following: 1. GS-7: You must have completed or will complete a 4-year course of study leading to a bachelor's from an accredited institution AND must have documented Superior Academic …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "57331",
+        "MaximumRange": "93549",
+        "RateIntervalCode": "PA",
+        "Description": "Per Year"
+       }
+      ],
+      "PublicationStartDate": "2026-10-01T00:00:00.0000",
+      "ApplicationCloseDate": "2027-09-30T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "The PALACE Acquire Program offers you a permanent position upon completion of your formal training plan. As a Palace Acquire Intern you will experience both personal and professional growth while dealing effectively and ethically with change, complexity, and problem solving. The program offers a …",
+        "MajorDuties": [
+         "1: Performs developmental of moderate difficult in computer architectural work assignments utilizing computer science and engineering techniques to develops skills in planning, implementing, and …"
+        ],
+        "Education": "This position has an education requirement. You MUST provide transcripts to support your educational claims. Education must be accredited by an accrediting institution recognized by the U.S. Department of Education. http://www2.ed.gov/admins/finaid/accred/index.html Please submit copies of all …",
+        "LowGrade": "7",
+        "HighGrade": "9",
+        "HiringPath": [
+         "graduates",
+         "student",
+         "public"
+        ],
+        "TeleworkEligible": false,
+        "RemoteIndicator": false
+       }
+      }
+     }
+    }
+   ],
+   "UserArea": {
+    "NumberOfPages": "1",
+    "IsRadialSearch": false
+   }
+  }
+ },
+ "graduates": {
+  "LanguageCode": "EN",
+  "SearchParameters": {},
+  "SearchResult": {
+   "SearchResultCount": 5,
+   "SearchResultCountAll": 5,
+   "SearchResultItems": [
+    {
+     "MatchedObjectId": "886646400",
+     "MatchedObjectDescriptor": {
+      "PositionID": "CCCM-26-13075836-HON",
+      "PositionTitle": "Honors Program Law Clerk (Non-Tax) (J.D. Students)",
+      "PositionURI": "https://www.usajobs.gov:443/job/886646400",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/886646400"
+      ],
+      "PositionLocationDisplay": "Multiple Locations",
+      "PositionLocation": [
+       {
+        "LocationName": "Los Angeles, California",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "California",
+        "CityName": "Los Angeles, California"
+       },
+       {
+        "LocationName": "San Francisco, California",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "California",
+        "CityName": "San Francisco, California"
+       },
+       {
+        "LocationName": "Washington, District of Columbia",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "District of Columbia",
+        "CityName": "Washington, District of Columbia"
+       }
+      ],
+      "OrganizationName": "Internal Revenue Service",
+      "DepartmentName": "Department of the Treasury",
+      "JobCategory": [
+       {
+        "Name": "Law Clerk",
+        "Code": "0904"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "GS"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "14 Months - This temporary Law Clerk appointment may be converted to a permanent Attorney appointment after admittance to a state bar association 14 months from starting.",
+        "Code": "15318"
+       }
+      ],
+      "QualificationSummary": "Who May Apply: Law School Students and Recent Law School Graduates who are eligible for participation in the IRS Chief Counsel Honors Program Third-year law students who will graduate from an ABA accredited law school by the Graduation Requirement Date: September 30, 2027 OR Recent law school graduates from an ABA accredited law school, who, within 9 months of graduating law school, began participating in eligibility preserving activities. Eligibility Preserving Activities are defined as: Full-time activities starting after law school graduation that can preserve a law school graduate's …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "78972",
+        "MaximumRange": "121371",
+        "RateIntervalCode": "PA",
+        "Description": "Per Year"
+       }
+      ],
+      "PublicationStartDate": "2026-09-28T00:00:00.0000",
+      "ApplicationCloseDate": "2026-12-11T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "Office of Chief Counsel, IRS, seeks enthusiastic individuals to serve taxpayers fairly and with integrity by providing correct and impartial interpretation of the internal revenue laws and the highest quality legal advice and representation for the IRS. To learn more, click the links below: IRS …",
+        "MajorDuties": [
+         "The IRS Office of Chief Counsel's Honors Program is a highly competitive program available primarily to third-year law students. The program offers entry level positions that provide the opportunity …"
+        ],
+        "Education": "All applicants must be attending or graduated from an ABA-accredited law school. A college or university degree generally must be from an accredited (or pre-accredited) college or university recognized by the U.S. Department of Education. For a list of schools which meet these criteria, please …",
+        "LowGrade": "11",
+        "HighGrade": "11",
+        "HiringPath": [
+         "graduates",
+         "student"
+        ],
+        "TeleworkEligible": true,
+        "RemoteIndicator": false
+       }
+      }
+     }
+    },
+    {
+     "MatchedObjectId": "887073900",
+     "MatchedObjectDescriptor": {
+      "PositionID": "K-27-DHA-13075523-BJM",
+      "PositionTitle": "Computer Scientist",
+      "PositionURI": "https://www.usajobs.gov:443/job/887073900",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/887073900"
+      ],
+      "PositionLocationDisplay": "Multiple Locations",
+      "PositionLocation": [
+       {
+        "LocationName": "Maxwell AFB, Alabama",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "Alabama",
+        "CityName": "Maxwell AFB, Alabama"
+       },
+       {
+        "LocationName": "Davis Monthan AFB, Arizona",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "Arizona",
+        "CityName": "Davis Monthan AFB, Arizona"
+       },
+       {
+        "LocationName": "Edwards AFB, California",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "California",
+        "CityName": "Edwards AFB, California"
+       }
+      ],
+      "OrganizationName": "Air Force Civilian Career Training",
+      "DepartmentName": "Department of the Air Force",
+      "JobCategory": [
+       {
+        "Name": "Computer Science",
+        "Code": "1550"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "GS"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "",
+        "Code": "15328"
+       }
+      ],
+      "QualificationSummary": "BASIC REQUIREMENT A bachelor's degree in operations research; or at least 24 semester hours in a combination of operations research, mathematics, probability, statistics, mathematical logic, science, or subject-matter courses requiring substantial competence in college-level mathematics or statistics. At least 3 of the 24 semester hours must have been in calculus. You may qualify if you meet one of the following: 1. GS-7: You must have completed or will complete a 4-year course of study leading to a bachelor's from an accredited institution AND must have documented Superior Academic …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "57331",
+        "MaximumRange": "93549",
+        "RateIntervalCode": "PA",
+        "Description": "Per Year"
+       }
+      ],
+      "PublicationStartDate": "2026-10-01T00:00:00.0000",
+      "ApplicationCloseDate": "2027-09-30T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "The PALACE Acquire Program offers you a permanent position upon completion of your formal training plan. As a Palace Acquire Intern you will experience both personal and professional growth while dealing effectively and ethically with change, complexity, and problem solving. The program offers a …",
+        "MajorDuties": [
+         "1: Performs developmental of moderate difficult in computer architectural work assignments utilizing computer science and engineering techniques to develops skills in planning, implementing, and …"
+        ],
+        "Education": "This position has an education requirement. You MUST provide transcripts to support your educational claims. Education must be accredited by an accrediting institution recognized by the U.S. Department of Education. http://www2.ed.gov/admins/finaid/accred/index.html Please submit copies of all …",
+        "LowGrade": "7",
+        "HighGrade": "9",
+        "HiringPath": [
+         "graduates",
+         "student",
+         "public"
+        ],
+        "TeleworkEligible": false,
+        "RemoteIndicator": false
+       }
+      }
+     }
+    },
+    {
+     "MatchedObjectId": "889011200",
+     "MatchedObjectDescriptor": {
+      "PositionID": "27-BEA-13089692-DE-LS",
+      "PositionTitle": "Economist (Recent Graduate)",
+      "PositionURI": "https://www.usajobs.gov:443/job/889011200",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/889011200"
+      ],
+      "PositionLocationDisplay": "Suitland, Maryland",
+      "PositionLocation": [
+       {
+        "LocationName": "Suitland, Maryland",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "Maryland",
+        "CityName": "Suitland, Maryland"
+       }
+      ],
+      "OrganizationName": "Bureau of Economic Analysis",
+      "DepartmentName": "Department of Commerce",
+      "JobCategory": [
+       {
+        "Name": "Economist",
+        "Code": "0110"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "ZP"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "",
+        "Code": "15317"
+       }
+      ],
+      "QualificationSummary": "MINIMUM QUALIFICATION REQUIREMENTS: Basic Entry Requirements for All Grade Levels: You must be a Recent College Graduates from qualifying institutions within two years of degree or certification (Veterans precluded by their military service obligation, will have up to six years to apply). Students with a transcript with a degree confer date on or before December 31, 2026, will be considered for the Recent Graduate Program. Graduation/expected graduation date MUST be indicated on your resume. MINIMUM EDUCATION REQUIREMENTS:Individual Occupational Requirements Degree: economics, that included …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "57736",
+        "MaximumRange": "101097",
+        "RateIntervalCode": "PA",
+        "Description": "Per Year"
+       }
+      ],
+      "PublicationStartDate": "2026-10-15T00:00:00.0000",
+      "ApplicationCloseDate": "2027-01-14T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "This vacancy is for an Economist (Recent Graduate) position located at the Bureau of Economic Analysis. This Job Opportunity Announcement may be used to fill other Economist (Recent Graduate), ZP-0110-2, FPL ZP-3 positions within the Bureau of Economic Analysis in the same geographical location …",
+        "MajorDuties": [
+         "Prepares estimates and analyzes data trends and economics.",
+         "Collaborate with others on joint or team projects under strict deadlines."
+        ],
+        "Education": "",
+        "LowGrade": "2",
+        "HighGrade": "2",
+        "HiringPath": [
+         "graduates"
+        ],
+        "TeleworkEligible": true,
+        "RemoteIndicator": false
+       }
+      }
+     }
+    },
+    {
+     "MatchedObjectId": "864894100",
+     "MatchedObjectDescriptor": {
+      "PositionID": "AAC-FAA-25-PUB NOT-95740",
+      "PositionTitle": "Public Notice for Safety Engineer (Direct Hire)",
+      "PositionURI": "https://www.usajobs.gov:443/job/864894100",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/864894100"
+      ],
+      "PositionLocationDisplay": "May be filled in various FAA duty locations",
+      "PositionLocation": [
+       {
+        "LocationName": "Saint Thomas, Virgin Islands",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "Virgin Islands",
+        "CityName": "Saint Thomas, Virgin Islands"
+       },
+       {
+        "LocationName": "Pago Pago, American Samoa",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "American Samoa",
+        "CityName": "Pago Pago, American Samoa"
+       },
+       {
+        "LocationName": "Belgium, Belgium",
+        "CountryCode": "Belgium",
+        "CityName": "Belgium, Belgium"
+       }
+      ],
+      "OrganizationName": "Federal Aviation Administration",
+      "DepartmentName": "Department of Transportation",
+      "JobCategory": [
+       {
+        "Name": "Safety Engineering",
+        "Code": "0803"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "FV"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "",
+        "Code": "15317"
+       }
+      ],
+      "QualificationSummary": "Reference U.S. OPM Individual Occupational Requirements for Professional Engineering Positions https://www.opm.gov/policy-data-oversight/classification-qualifications/general-schedule-qualification-standards/0800/files/all-professional-engineering-positions-0800.pdf in conjunction with the Group Qualification Standard for Professional & Scientific Positions https://www.opm.gov/policy-data-oversight/classification-qualifications/general-schedule-qualification-standards/#url=GS-PROF. BASIC REQUIREMENTS A. Degree: Engineering. To be acceptable, the program must: (1) lead to a bachelor's degree …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "53528",
+        "MaximumRange": "173980",
+        "RateIntervalCode": "PA",
+        "Description": "Per Year"
+       }
+      ],
+      "PublicationStartDate": "2026-04-14T00:00:00.0000",
+      "ApplicationCloseDate": "2027-04-13T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "Direct hiring authority for the 0803 series is being used to fill this position. Public Notices serve as a resume repository, and positions may or may not be filled from this announcement.",
+        "MajorDuties": [
+         "The incumbent will perform professional safety engineering work that is designed to eliminate or control hazardous conditions resulting from human error, equipment and machine operations that may …"
+        ],
+        "Education": "This position has a positive education requirement: Applicants must submit a copy of their college or university transcripts(s) and certificates by the closing date of announcement to verify qualifications. If selected, an official transcript will be required prior to appointment. You may upload …",
+        "LowGrade": "G",
+        "HighGrade": "K",
+        "HiringPath": [
+         "public",
+         "graduates",
+         "disability",
+         "mspouse",
+         "peace",
+         "vet",
+         "special-authorities"
+        ],
+        "TeleworkEligible": true,
+        "RemoteIndicator": false
+       }
+      }
+     }
+    },
+    {
+     "MatchedObjectId": "891816600",
+     "MatchedObjectDescriptor": {
+      "PositionID": "IHS-27-GA-13111034-ESEP/MP",
+      "PositionTitle": "Dentist (Pediatric)",
+      "PositionURI": "https://www.usajobs.gov:443/job/891816600",
+      "ApplyURI": [
+       "https://www.usajobs.gov:443/job/891816600"
+      ],
+      "PositionLocationDisplay": "Gallup, New Mexico",
+      "PositionLocation": [
+       {
+        "LocationName": "Gallup, New Mexico",
+        "CountryCode": "United States",
+        "CountrySubDivisionCode": "New Mexico",
+        "CityName": "Gallup, New Mexico"
+       }
+      ],
+      "OrganizationName": "Indian Health Service",
+      "DepartmentName": "Department of Health and Human Services",
+      "JobCategory": [
+       {
+        "Name": "Dental Officer",
+        "Code": "0680"
+       }
+      ],
+      "JobGrade": [
+       {
+        "Code": "GS"
+       }
+      ],
+      "PositionOfferingType": [
+       {
+        "Name": "",
+        "Code": "15317"
+       }
+      ],
+      "QualificationSummary": "IHS Selectees whose duties and responsibilities require them to work permanently, temporarily, or occasionally in an IHS healthcare facility must comply with the IHS Employee Immunization Policy related to vaccine-preventable diseases, consistent with recommendations for healthcare workers. Vaccine exemption requests may be available, as outlined in the IHS Employee Immunization Policy and facility guidance. To qualify for this position, your resume must state sufficient experience and/or education, to perform the duties of the specific position for which you are applying. Experience refers …",
+      "PositionRemuneration": [
+       {
+        "MinimumRange": "123077",
+        "MaximumRange": "315000",
+        "RateIntervalCode": "PA",
+        "Description": "Per Year"
+       }
+      ],
+      "PublicationStartDate": "2026-11-09T00:00:00.0000",
+      "ApplicationCloseDate": "2026-12-04T23:59:59.9970",
+      "UserArea": {
+       "Details": {
+        "JobSummary": "This position is located within Indian Health Service, Dental Services Branch, Gallup Indian Medical Center (GIMC), Gallup, NM. The primary purpose of this position is to serve as a technical expert within the specialty area of Pediatric Dentistry, the incumbent assumes responsibility for the …",
+        "MajorDuties": [
+         "Performs diagnosis and treatment of complicated dental conditions requiring modification of standard techniques or the development of innovative treatment approaches. Responsible for planning, …"
+        ],
+        "Education": "This position has an education requirement. You are strongly encouraged to submit a copy of your transcripts or a list of your courses including titles, credit hours completed, and grades. Unofficial transcripts will be accepted in the application package. Official transcripts will be required from …",
+        "LowGrade": "13",
+        "HighGrade": "13",
+        "HiringPath": [
+         "fed-transition",
+         "fed-competitive",
+         "fed-excepted",
+         "disability",
+         "land",
+         "mspouse",
+         "native",
+         "peace",
+         "graduates",
+         "vet"
+        ],
+        "TeleworkEligible": false,
+        "RemoteIndicator": false
+       }
+      }
+     }
+    }
+   ],
+   "UserArea": {
+    "NumberOfPages": "1",
+    "IsRadialSearch": false
+   }
+  }
+ }
+}

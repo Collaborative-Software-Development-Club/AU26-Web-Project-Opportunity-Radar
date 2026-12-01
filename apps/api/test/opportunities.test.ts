@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, test } from 'node:test';
+import { neonConfig } from '@neondatabase/serverless';
 import express from 'express';
 import { HttpError } from '../src/lib/http-error';
 import { errorHandler } from '../src/middleware/error-handler';
@@ -42,7 +43,7 @@ const COLUMBUS_GA = {
 const LOCATIONS = { [COLUMBUS.id]: COLUMBUS, [BERLIN.id]: BERLIN, [COLUMBUS_GA.id]: COLUMBUS_GA };
 const FIELDS = { 1: { id: 1, name: 'Computer Science', slug: 'computer-science' }, 2: { id: 2, name: 'Business', slug: 'business' } };
 const CATEGORIES = { 1: { id: 1, name: 'Internship', slug: 'internship' }, 2: { id: 2, name: 'Scholarship', slug: 'scholarship' } };
-const LEVELS = { 1: { id: 1, name: 'Undergraduate', sortOrder: 2 }, 2: { id: 2, name: 'High School', sortOrder: 1 } };
+const LEVELS = { 1: { id: 1, name: 'Bachelor', sortOrder: 2 }, 2: { id: 2, name: 'High School', sortOrder: 1 } };
 
 type Stored = { base: OpportunityRow; compensation: CompensationWrite | null; relations: Required<RelationIdsWrite> };
 const NONE: Required<RelationIdsWrite> = { locationIds: [], educationLevelIds: [], fieldIds: [], categoryIds: [] };
@@ -50,6 +51,7 @@ const ROW_DEFAULTS = {
   organizationId: null, summary: null, description: null, applicationDeadline: null,
   workMode: null, workAuthorization: null, externalId: null, sourceType: null, sourceName: null,
   postedAt: null, firstSeenAt: NOW, lastVerifiedAt: null, status: 'active', createdAt: NOW, updatedAt: NOW,
+  dedupeKey: null, duplicateOfId: null, dedupeExempt: false,
 };
 const rows = new Map<string, Stored>();
 
@@ -120,15 +122,17 @@ app.use('/api/opportunities', createOpportunitiesRouter({
       const term = query.q?.toLowerCase();
       const place = query.location?.toLowerCase();
       const matches = [...rows.values()].filter(({ base, relations }) =>
+        // Stands in for the SQL "duplicate_of_id is null" predicate.
+        base.duplicateOfId === null
         // Stands in for the SQL "deadline is null or deadline >= now()" predicate.
-        (query.includeExpired || query.status === 'expired' || base.applicationDeadline === null || base.applicationDeadline >= new Date())
+        && (query.includeExpired || query.status === 'expired' || base.applicationDeadline === null || base.applicationDeadline >= new Date())
         && (!query.status || base.status === query.status)
         && (!query.organizationId || base.organizationId === query.organizationId)
         && (!query.sourceName || base.sourceName === query.sourceName)
         && (!query.workMode || base.workMode === query.workMode)
-        // Mirrors the ILIKE '%q%' pair, including a null summary failing to match rather than excluding.
-        && (!term || base.title.toLowerCase().includes(term)
-          || (base.summary?.toLowerCase().includes(term) ?? false))
+        // Mirrors the three ILIKE '%q%' matches: a null summary or no organization fails to match rather than excluding.
+        && (!term || [base.title, base.summary, base.organizationId === ORGANIZATION.id ? ORGANIZATION.name : null]
+          .some(text => text?.toLowerCase().includes(term)))
         && (!query.category || relations.categoryIds
           .some(id => CATEGORIES[id as keyof typeof CATEGORIES]?.slug === query.category))
         && (!place || relations.locationIds.some(id => {
@@ -216,7 +220,7 @@ test('detail aggregates the organization and every relation in a stable order', 
     websiteUrl: 'https://example.invalid', logoUrl: null,
   });
   assert.deepEqual(body.locations, [BERLIN, COLUMBUS]);
-  assert.deepEqual(body.educationLevels.map(level => level.name), ['High School', 'Undergraduate']);
+  assert.deepEqual(body.educationLevels.map(level => level.name), ['High School', 'Bachelor']);
   assert.deepEqual(body.fields.map(field => field.slug), ['business', 'computer-science']);
   assert.deepEqual(body.categories.map(category => category.slug), ['internship', 'scholarship']);
 });
@@ -395,6 +399,29 @@ test('search and filters combine with AND and the total matches the filtered row
   assert.equal((await listing(`${scoped}&location=ohio`)).pagination.total, 2);
 });
 
+test('search matches the organization name as well as the title, and % and _ match literally', async () => {
+  const sourceName = `organization-${randomUUID()}`;
+  storeFor(sourceName, { title: 'Research Assistant', organizationId: ORGANIZATION.id });
+  // No organization, so only the title can match.
+  storeFor(sourceName, { title: 'Campus Lab Technician' });
+  for (const title of ['100% Remote Internship', '1000 Remote Internships', 'Data_Science Intern', 'Data Science Intern']) {
+    storeFor(sourceName, { title });
+  }
+
+  for (const [q, titles] of [
+    // Only the organization, Demo Campus Lab, holds this text.
+    ['demo%20campus', ['Research Assistant']],
+    ['research', ['Research Assistant']],
+    ['campus%20lab', ['Campus Lab Technician', 'Research Assistant']],
+    ['100%25', ['100% Remote Internship']],
+    ['data_science', ['Data_Science Intern']],
+  ] as const) {
+    const body = await listing(`sourceName=${sourceName}&q=${q}`);
+    assert.deepEqual(body.data.map(row => row.title).sort(), titles, q);
+    assert.equal(body.pagination.total, titles.length, q);
+  }
+});
+
 test('an unknown category slug or location returns an empty page, not an error', async () => {
   const sourceName = `unknown-${randomUUID()}`;
   storeFor(sourceName, { title: 'Campus Internship' }, { categoryIds: [1], locationIds: [COLUMBUS.id] });
@@ -439,6 +466,27 @@ test('the parsed query reaches the repository exactly as validated', async () =>
     category: 'internship', location: 'Columbus', workMode: 'remote',
     sort: 'newest', includeExpired: false,
   });
+});
+
+test('the real search SQL escapes q and matches the organization name in both the page and the count', async t => {
+  // The fake above stands in for the SQL, so run the real Drizzle/Neon query generation without a database.
+  process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/opportunities_test';
+  const { opportunitiesRepository } = await import('../src/modules/opportunities/opportunities.repository');
+  const requests: { query: string; params: unknown[] }[] = [];
+  const previousFetch = neonConfig.fetchFunction;
+  t.after(() => { neonConfig.fetchFunction = previousFetch; });
+  neonConfig.fetchFunction = async (_url: RequestInfo | URL, init?: RequestInit) => {
+    requests.push(JSON.parse(init!.body as string));
+    return new Response(JSON.stringify({ fields: [], rows: [], rowCount: 0, command: 'SELECT' }));
+  };
+
+  await opportunitiesRepository.list({ limit: 20, offset: 0, q: '50%_off', sort: 'newest', includeExpired: false });
+  assert.equal(requests.length, 2);
+  for (const { query, params } of requests) {
+    assert.match(query, /exists \(select 1 from "organizations" where \("organizations"\."id" = "opportunities"\."organization_id" and "organizations"\."name" ilike \$\d+\)\)/);
+    // Title, summary and organization name each get the escaped pattern.
+    assert.equal(params.filter(param => param === '%50\\%\\_off%').length, 3);
+  }
 });
 
 const DAY = 86_400_000;
@@ -512,6 +560,18 @@ test('status=expired lists rows past their deadline without includeExpired', asy
 
   const expired = await listing(`sourceName=${sourceName}&status=expired`);
   assert.deepEqual(expired.data.map(row => row.title), ['Marked expired']);
+});
+
+test('a row linked to its visible duplicate is left out of the list and still opens by id', async () => {
+  const sourceName = `duplicate-${randomUUID()}`;
+  const visible = storeFor(sourceName, { title: 'Listed on board one' });
+  const hidden = storeFor(sourceName, { title: 'Listed on board two' });
+  rows.get(hidden)!.base.duplicateOfId = visible;
+
+  const listed = await listing(`sourceName=${sourceName}&includeExpired=true`);
+  assert.deepEqual(listed.data.map(row => row.id), [visible]);
+  assert.equal(listed.pagination.total, 1);
+  assert.equal((await detail(hidden)).title, 'Listed on board two');
 });
 
 test('the route rejects an invalid sort or includeExpired with a 400', async () => {

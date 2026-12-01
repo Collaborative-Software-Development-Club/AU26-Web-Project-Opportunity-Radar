@@ -21,7 +21,7 @@ const LOCATION = {
   country: 'United States', countryCode: 'US', latitude: '39.961176', longitude: '-82.998794',
 };
 const OTHER_LOCATION = { ...LOCATION, id: OTHER_ID, city: 'Berlin', stateRegion: null, country: 'Germany' };
-const LEVELS = [{ id: 1, name: 'Undergraduate', sortOrder: 2 }, { id: 2, name: 'High School', sortOrder: 1 }];
+const LEVELS = [{ id: 1, name: 'Bachelor', sortOrder: 2 }, { id: 2, name: 'High School', sortOrder: 1 }];
 const FIELDS = [{ id: 1, name: 'Computer Science', slug: 'computer-science' }, { id: 2, name: 'Business', slug: 'business' }];
 const CATEGORIES = [{ id: 1, name: 'Internship', slug: 'internship' }, { id: 3, name: 'Scholarship', slug: 'scholarship' }];
 const LOCATIONS = [LOCATION, OTHER_LOCATION];

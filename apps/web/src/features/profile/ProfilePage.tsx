@@ -8,10 +8,11 @@ import { ProfileCompletion } from './ProfileCompletion'
 import { SavedOpportunities, UpcomingDeadlines } from './SavedOpportunities'
 import { useState } from 'react'
 import { CalendarView } from './CalendarView'
+import { EditProfile } from './EditProfile'
 
 export function ProfilePage() {
   return (
-  
+
     <div className="profile-main">
       <Show when="signed-in">
         <ProfileContent />
@@ -37,12 +38,28 @@ function initials(name: string) {
 
 // Loaded once here so the saved list and Upcoming share one request.
 function ProfileContent() {
-  const { data: user, error: userError } = useApiQuery('me', (api, signal) => api.users.me({ signal }))
+  const [isEditing, setIsEditing] = useState(false)
+  const { data: user, error: userError, retry: refreshProfile } = useApiQuery('me', (api, signal) => api.users.me({ signal }))
   // shortcut: tabs, sections and Upcoming use the newest 100 saves; add a category filter to /api/saved when users save more.
   const saved = useApiQuery('saved', (api, signal) => api.saved.list({ limit: 100 }, { signal }))
   const opportunities = saved.data?.data.map((item) => item.opportunity)
   const name = user ? `${user.firstName} ${user.lastName}`.trim() || user.email : ''
   const [isCalendarView, setIsCalendarView] = useState(false);
+
+  const profileFields = [
+    !!user && !!`${user.firstName} ${user.lastName}`.trim(),
+    !!user?.email,
+    !!user?.preferences.locations.length,
+    !!user?.preferences.educationLevels.length,
+    !!user?.preferences.fields.length,
+    !!user?.preferences.categories.length,
+  ]
+
+  const completedFields = profileFields.filter(Boolean).length
+
+  const percentage = Math.round(
+      (completedFields / profileFields.length) * 100
+  )
 
   return (
       <div className="profile-content">
@@ -57,11 +74,23 @@ function ProfileContent() {
               <p>{user?.email}</p>
             </div>
 
-              <button className="edit-profile">
-              Edit Profile
+              <button
+                className="edit-profile"
+                onClick={() => setIsEditing(true)}
+                disabled={!user || !!userError}
+              >
+                Edit Profile
               </button>
+
+              {isEditing && user && (
+                <EditProfile
+                  user={user}
+                  onClose={() => setIsEditing(false)}
+                  onSaved={refreshProfile}
+                />
+              )}
           </section>
-        
+
           <section className="saved-opportunities">
           <div className='flex flex-row gap-8'>
             <h2>Saved Opportunities</h2>
@@ -80,8 +109,21 @@ function ProfileContent() {
         </div>
 
         <div className="right-section">
-          <ProfileCompletion />
-          <Preferences />
+          {user && !userError ? (
+            <>
+                <ProfileCompletion percentage={percentage} />
+
+                <Preferences
+                  preferences={user.preferences}
+                />
+            </>
+        ) : (
+            <p>
+                {userError
+                    ? "Profile information is currently unavailable."
+                    : "Loading profile information..."}
+            </p>
+        )}
 
           <div className="upcoming-section">
             <h2>Upcoming</h2>
@@ -89,7 +131,7 @@ function ProfileContent() {
           </div>
 
         </div>
-        
+
       </div>
   )
 }

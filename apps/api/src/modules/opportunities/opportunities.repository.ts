@@ -2,10 +2,10 @@
 
 import { randomUUID } from 'node:crypto';
 import {
-  and, asc, count, eq, exists, ilike, inArray, or, sql, type AnyColumn, type SQL,
+  and, asc, count, eq, exists, ilike, inArray, isNull, or, sql, type AnyColumn, type SQL,
 } from 'drizzle-orm';
 import {
-  categories, db, locations, opportunities, opportunityCategories,
+  categories, db, locations, opportunities, opportunityCategories, organizations,
   opportunityCompensation, opportunityEducationLevels, opportunityFields, opportunityLocations,
 } from '@radar/database';
 import {
@@ -74,6 +74,11 @@ function locationFilter(place: string): SQL {
     )));
 }
 
+// An opportunity with no organization fails this subquery and still matches by title or summary.
+function organizationNameFilter(pattern: string): SQL {
+  return exists(db.select({ matched: sql`1` }).from(organizations)
+    .where(and(eq(organizations.id, opportunities.organizationId), ilike(organizations.name, pattern))));
+}
 
 function unexpiredFilter(): SQL {
   const deadline = opportunities.applicationDeadline;
@@ -130,7 +135,8 @@ function filtersFor(
   { status, organizationId, sourceName, q, category, location, workMode, includeExpired }: ListOpportunitiesQuery,
 ): SQL | undefined {
   // and() drops undefined entries, so an or() that collapses cannot widen the result set.
-  const filters: (SQL | undefined)[] = [];
+  // A row linked to its visible duplicate never appears in a list; it still opens by id.
+  const filters: (SQL | undefined)[] = [isNull(opportunities.duplicateOfId)];
   // Asking for expired rows by status implies wanting passed deadlines.
   if (!includeExpired && status !== 'expired') filters.push(unexpiredFilter());
   if (status) filters.push(eq(opportunities.status, status));
@@ -140,11 +146,13 @@ function filtersFor(
   if (q) {
     const pattern = `%${likeLiteral(q)}%`;
     // summary is nullable; a NULL summary simply fails to match instead of excluding the row.
-    filters.push(or(ilike(opportunities.title, pattern), ilike(opportunities.summary, pattern)));
+    filters.push(or(
+      ilike(opportunities.title, pattern), ilike(opportunities.summary, pattern), organizationNameFilter(pattern),
+    ));
   }
   if (category) filters.push(categoryFilter(category));
   if (location) filters.push(locationFilter(location));
-  return filters.length ? and(...filters) : undefined;
+  return and(...filters);
 }
 
 async function findById(id: string): Promise<OpportunityView | null> {
