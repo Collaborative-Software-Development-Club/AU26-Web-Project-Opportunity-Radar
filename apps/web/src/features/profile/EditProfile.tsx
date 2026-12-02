@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useApi } from "../../lib/api"
 import type { UserProfileView } from '@radar/contracts'
 import { useApiQuery } from '@/hooks/use-api-query'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 
 type EditProfileProps = {
@@ -94,13 +95,13 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
     }
 
     return (
-        <section className="edit-profile-overlay">
-            <div className="edit-profile-card">
+        <Dialog open onOpenChange={(open) => !open && !isSaving && onClose()}>
+            <DialogContent className="edit-profile-card" showCloseButton={false}>
                 <button type="button" className="edit-profile-close" onClick={onClose} aria-label="Close edit profile" disabled={isSaving}>
                         ×
                 </button>
                 <div className="edit-profile-header">
-                    <h1>Edit Profile</h1>
+                    <DialogTitle render={<h1 />}>Edit Profile</DialogTitle>
                 </div>
 
                 <p>Update your personal information and opportunity preferences.</p>
@@ -247,7 +248,7 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
                         {isSaving ? "Saving..." : "Save Changes"}
                     </button>
                 </div>
-            </div>
-        </section>
+            </DialogContent>
+        </Dialog>
     )
 }
