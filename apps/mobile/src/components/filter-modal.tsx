@@ -21,12 +21,12 @@ const filterCats: Record<string, string[]>[] = [
     categories: ["Grant", "Fellowship", "Scholarship"],
   },
   {
-    categories: ["Career Fair", "Hackathon"],
+    categories: ["Hackathon"],
   },
 ];
 
 const globalCats: Record<string, string[]> = {
-  educationLevels: ["High School", "Undergraduate", "Graduate"],
+  educationLevels: ["High School", "Associate", "Bachelor", "Master", "PhD"],
   fields: [
     "Computer Science",
     "Engineering",
