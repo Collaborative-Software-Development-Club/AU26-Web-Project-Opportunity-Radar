@@ -7,6 +7,7 @@ const AWARD: ApplicationStatus[] = ["applied", "interview", "awarded", "rejected
 const SETS: Record<string, ApplicationStatus[]> = {
   hackathon: EVENT,
   volunteer: EVENT,
+  "career-fair": EVENT,
   scholarship: AWARD,
   grant: AWARD,
   fellowship: AWARD,
