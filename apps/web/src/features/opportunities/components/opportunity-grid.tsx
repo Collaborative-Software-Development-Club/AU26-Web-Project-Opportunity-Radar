@@ -9,14 +9,16 @@ export function OpportunityGrid({
   opportunities,
   badgeClass,
   isRefreshing = false,
+  className,
 }: {
   opportunities: OpportunityView[];
   badgeClass?: string;
   isRefreshing?: boolean;
+  className?: string;
 }) {
   return (
     <div
-      className={cn(GRID_CLASS, "transition-opacity", isRefreshing && "opacity-60")}
+      className={cn(GRID_CLASS, className, "transition-opacity", isRefreshing && "opacity-60")}
       aria-busy={isRefreshing}
     >
       {opportunities.map((opportunity) => (
@@ -30,9 +32,9 @@ export function OpportunityGrid({
   );
 }
 
-export function OpportunityGridSkeleton({ count }: { count: number }) {
+export function OpportunityGridSkeleton({ count, className }: { count: number; className?: string }) {
   return (
-    <div className={GRID_CLASS} role="status" aria-label="Loading opportunities">
+    <div className={cn(GRID_CLASS, className)} role="status" aria-label="Loading opportunities">
       {Array.from({ length: count }, (_, index) => (
         <OpportunityCardSkeleton key={index} />
       ))}

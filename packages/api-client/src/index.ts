@@ -1,7 +1,7 @@
 // Typed HTTP client shared by web and mobile
 import type {
-  CreateOpportunityRequest, CreateOrganizationRequest, ListOpportunitiesParams,
-  ListOrganizationsParams, LookupsResponse, OpportunityListResponse, OpportunityView,
+  ApplicationStatus, AppliedIdsResponse, AppliedListResponse, CreateOpportunityRequest, CreateOrganizationRequest,
+  ListOpportunitiesParams, ListOrganizationsParams, LookupsResponse, OpportunityListResponse, OpportunityView,
   OrganizationDetail, OrganizationListResponse, OrganizationView, SavedIdsResponse, SavedListResponse,
   UpdateOpportunityRequest, UpdateOrganizationRequest, UpdateUserProfileRequest, UserProfileView,
 } from '@radar/contracts';
@@ -88,6 +88,17 @@ export function createApiClient({ baseUrl, getToken }: ApiClientOptions) {
         request<void>(`/api/saved/${id(opportunityId)}`, { method: 'POST' }),
       remove: (opportunityId: string) =>
         request<void>(`/api/saved/${id(opportunityId)}`, { method: 'DELETE' }),
+    },
+    applied: {
+      list: (params: { limit?: number; offset?: number } = {}, options: RequestOptions = {}) =>
+        request<AppliedListResponse>(`/api/applied${toQuery(params)}`, options),
+      ids: (options: RequestOptions = {}) => request<AppliedIdsResponse>('/api/applied/ids', options),
+      add: (opportunityId: string) =>
+        request<void>(`/api/applied/${id(opportunityId)}`, { method: 'POST' }),
+      remove: (opportunityId: string) =>
+        request<void>(`/api/applied/${id(opportunityId)}`, { method: 'DELETE' }),
+      setStatus: (opportunityId: string, status: ApplicationStatus) =>
+        request<void>(`/api/applied/${id(opportunityId)}`, json('PATCH', { status })),
     },
     users: {
       me: (options: RequestOptions = {}) => request<UserProfileView>('/api/users/me', options),

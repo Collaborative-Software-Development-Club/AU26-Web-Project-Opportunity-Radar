@@ -1,5 +1,6 @@
 import { Show, useUser } from "@clerk/react";
 import { LandingPage } from "@/features/landing/landing-page";
+import { useApiQuery } from "@/hooks/use-api-query";
 import { OpportunityFeed } from "./opportunity-feed";
 
 export function DiscoveryPage() {
@@ -17,10 +18,12 @@ export function DiscoveryPage() {
 
 function MemberFeed() {
   const { user } = useUser();
-  const firstName = user?.firstName;
+  const me = useApiQuery("me", (api, signal) => api.users.me({ signal }));
+  const firstName = me.isLoading ? undefined : me.data?.firstName || user?.firstName;
 
   return (
     <OpportunityFeed
+      sort="recommended"
       heading={
         <h1 className="font-serif text-5xl font-bold">
           Welcome back

@@ -1,4 +1,3 @@
-import { Show } from "@clerk/react";
 import type { CompensationView, OpportunityView } from "@radar/contracts";
 import { Clock, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -11,9 +10,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Link } from "react-router";
 import { cn } from "@/lib/utils";
+import { useOpenPopoutOnCardClick } from "../hooks/use-opportunity-popouts";
 import { WORK_MODE_LABELS } from "../work-mode-labels";
+import { OpportunityPopoutLink } from "./opportunity-popout-link";
 import { SaveButton } from "./save-button";
 
 const deadlineFormat = new Intl.DateTimeFormat("en-US", {
@@ -30,18 +30,21 @@ export function OpportunityCard({
   opportunity: OpportunityView;
   badgeClass: string;
 }) {
-
+  const openPopout = useOpenPopoutOnCardClick(opportunity.id, opportunity.title);
   const tag = getTag(opportunity);
   const MetaIcon = opportunity.applicationDeadline ? Clock : MapPin;
 
   return (
-    <Card className="gap-3 rounded-2xl border-2 shadow-none">
+    <Card
+      className="cursor-pointer gap-3 rounded-2xl border-2 shadow-none transition-colors hover:border-brand/40"
+      onClick={openPopout}
+    >
       <CardHeader>
-        <CardDescription className="text-xs font-medium uppercase tracking-wide">
-          {opportunity.organization?.name}
+        <CardDescription className="min-w-0 truncate text-xs font-medium uppercase tracking-wide">
+          {getOrganizationLabel(opportunity)}
         </CardDescription>
         <CardTitle className="font-serif text-lg leading-snug">
-          {<Link to={`/opportunities/${opportunity.id}`}>{opportunity.title}</Link>}
+          <OpportunityPopoutLink id={opportunity.id} title={opportunity.title} />
         </CardTitle>
         <CardAction>
           <SaveButton 
@@ -49,7 +52,7 @@ export function OpportunityCard({
           />
         </CardAction>
       </CardHeader>
-      <CardContent className="flex items-end justify-between gap-4">
+      <CardContent className="mt-auto flex items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col items-start gap-2">
           {tag && (
             <Badge
@@ -60,14 +63,14 @@ export function OpportunityCard({
               <span className="truncate">{tag}</span>
             </Badge>
           )}
-          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-            <MetaIcon className="size-3" aria-hidden />
-            {getMeta(opportunity)}
+          <span className="flex max-w-full items-center gap-1 text-xs text-muted-foreground">
+            <MetaIcon className="size-3 shrink-0" aria-hidden />
+            <span className="truncate">{getMeta(opportunity)}</span>
           </span>
         </div>
-        <Show when="signed-in">
-          <MatchIndicator />
-        </Show>
+        {opportunity.matchScore !== undefined && (
+          <MatchIndicator score={opportunity.matchScore} />
+        )}
       </CardContent>
     </Card>
   );
@@ -88,15 +91,36 @@ export function OpportunityCardSkeleton() {
   );
 }
 
-// Placeholder until match scoring exists.
-function MatchIndicator() {
+const SOURCE_LABELS: Partial<Record<string, string>> = {
+  "grants-gov": "Grants.gov",
+  devpost: "Devpost",
+  scholarships360: "Scholarships360",
+};
+
+export function getOrganizationLabel(opportunity: OpportunityView) {
+  return opportunity.organization?.name ?? SOURCE_LABELS[opportunity.sourceName ?? ""];
+}
+
+const RING_RADIUS = 9;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+function MatchIndicator({ score }: { score: number }) {
   return (
     <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-      <span
-        className={cn("size-6 rounded-full border-4 border-teal-700")}
-        aria-hidden
-      />
-      match
+      <svg viewBox="0 0 24 24" className="size-6 -rotate-90" aria-hidden>
+        <circle cx="12" cy="12" r={RING_RADIUS} fill="none" strokeWidth="4" className="stroke-muted" />
+        <circle
+          cx="12"
+          cy="12"
+          r={RING_RADIUS}
+          fill="none"
+          strokeWidth="4"
+          className="stroke-teal-700"
+          strokeDasharray={RING_LENGTH}
+          strokeDashoffset={RING_LENGTH * (1 - score / 100)}
+        />
+      </svg>
+      <span className="font-medium text-foreground">{score}%</span> match
     </span>
   );
 }
@@ -119,7 +143,7 @@ const PERIOD_SUFFIX: Partial<Record<string, string>> = {
   year: "/yr",
 };
 
-function getCompensationLabel(compensation: CompensationView | null) {
+export function getCompensationLabel(compensation: CompensationView | null) {
   if (!compensation) return null;
   if (compensation.isPaid === false || compensation.compensationType === "unpaid")
     return "Unpaid";
@@ -137,16 +161,20 @@ function getCompensationLabel(compensation: CompensationView | null) {
 }
 
 function getLocationLabel(opportunity: OpportunityView) {
-  const places = opportunity.locations.map((location) =>
-    [location.city, location.stateRegion].filter(Boolean).join(", "),
-  );
+  const places = opportunity.locations
+    .map((location) => [location.city, location.stateRegion].filter(Boolean).join(", "))
+    .filter(Boolean);
   if (opportunity.workMode === "remote" || opportunity.workMode === "hybrid")
     places.push("Online");
-  return places.join(" / ");
+  return places.length > 2 ? `${places[0]} +${places.length - 1} more` : places.join(" / ");
 }
 
 export function getMeta(opportunity: OpportunityView) {
-  if (opportunity.applicationDeadline)
-    return deadlineFormat.format(new Date(opportunity.applicationDeadline));
-  return getLocationLabel(opportunity) || "Location TBA";
+  if (!opportunity.applicationDeadline) return getLocationLabel(opportunity) || "Location TBA";
+  const date = deadlineFormat.format(new Date(opportunity.applicationDeadline));
+  return deadlinePassed(opportunity) ? `Deadline passed (${date})` : date;
+}
+
+export function deadlinePassed({ applicationDeadline }: OpportunityView) {
+  return !!applicationDeadline && new Date(applicationDeadline).getTime() < Date.now();
 }

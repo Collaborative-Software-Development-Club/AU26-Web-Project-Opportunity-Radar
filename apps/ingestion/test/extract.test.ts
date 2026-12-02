@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractGrantsGov } from '../src/pipeline/extract.ts';
+import { extractGrantsGov } from '../src/pipeline/extract';
 
 test('extractGrantsGov paginates keywords and deduplicates repeated IDs', async () => {
   const calls: string[] = [];
   const adapter = {
-    async searchPage({ keyword, startRecordNum }: { keyword: string; startRecordNum: number }) {
+    async searchPage({ keyword, startRecordNum }: { keyword?: string; startRecordNum: number }) {
       calls.push(`${keyword}:${startRecordNum}`);
       if (startRecordNum === 0) {
         return { hitCount: 2, hits: [{ id: keyword === 'health' ? '1' : '2', title: 'First page' }] };
@@ -73,6 +73,6 @@ test('extractGrantsGov supports one keyword-free search with a required cap', as
   const result = await extractGrantsGov({ keywords: [], noKeyword: true, rows: 10, maxResults: 1, adapter });
 
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].keyword, undefined);
+  assert.equal(requests[0]!.keyword, undefined);
   assert.deepEqual(result.records.map(record => record.id), ['first']);
 });

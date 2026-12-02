@@ -83,7 +83,7 @@ export type ListOpportunitiesQuery = {
   status?: OpportunityStatus;
   organizationId?: string;
   sourceName?: string;
-  /** Free-text search over title and summary. Absent when the client sent nothing to match. */
+  /** Free-text search over title, summary and organization name. Absent when the client sent nothing to match. */
   q?: string;
   /** categories.slug, not the numeric ID, so the filter survives in a shareable URL. */
   category?: string;
@@ -94,13 +94,16 @@ export type ListOpportunitiesQuery = {
   includeExpired: boolean;
 };
 
+/** The signed-in user's preference sets, used only to rank sort=recommended. */
+export type PreferenceIds = Required<RelationIdsWrite>;
+
 export type ListOpportunitiesResult = { items: OpportunityView[]; total: number };
 
 export type OpportunityIdentity = { id: string };
 
 
 export type OpportunitiesRepository = {
-  list(query: ListOpportunitiesQuery): Promise<ListOpportunitiesResult>;
+  list(query: ListOpportunitiesQuery, preferences?: PreferenceIds): Promise<ListOpportunitiesResult>;
   findById(id: string): Promise<OpportunityView | null>;
   findBySlug(slug: string): Promise<OpportunityIdentity | null>;
   findBySourceIdentity(sourceName: string, externalId: string): Promise<OpportunityIdentity | null>;

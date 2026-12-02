@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, test } from 'node:test';
+import { neonConfig } from '@neondatabase/serverless';
 import express from 'express';
 import { HttpError } from '../src/lib/http-error';
 import { errorHandler } from '../src/middleware/error-handler';
@@ -10,7 +11,8 @@ import {
 } from '../src/modules/opportunities/opportunities.schema';
 import { toView, type OpportunityRow } from '../src/modules/opportunities/opportunities.view';
 import type {
-  CompensationWrite, CreateOpportunityInput, ListOpportunitiesQuery, OpportunityView, RelationIdsWrite,
+  CompensationWrite, CreateOpportunityInput, ListOpportunitiesQuery, OpportunityView, PreferenceIds,
+  RelationIdsWrite,
 } from '../src/modules/opportunities/opportunities.types';
 
 
@@ -41,7 +43,7 @@ const COLUMBUS_GA = {
 const LOCATIONS = { [COLUMBUS.id]: COLUMBUS, [BERLIN.id]: BERLIN, [COLUMBUS_GA.id]: COLUMBUS_GA };
 const FIELDS = { 1: { id: 1, name: 'Computer Science', slug: 'computer-science' }, 2: { id: 2, name: 'Business', slug: 'business' } };
 const CATEGORIES = { 1: { id: 1, name: 'Internship', slug: 'internship' }, 2: { id: 2, name: 'Scholarship', slug: 'scholarship' } };
-const LEVELS = { 1: { id: 1, name: 'Undergraduate', sortOrder: 2 }, 2: { id: 2, name: 'High School', sortOrder: 1 } };
+const LEVELS = { 1: { id: 1, name: 'Bachelor', sortOrder: 2 }, 2: { id: 2, name: 'High School', sortOrder: 1 } };
 
 type Stored = { base: OpportunityRow; compensation: CompensationWrite | null; relations: Required<RelationIdsWrite> };
 const NONE: Required<RelationIdsWrite> = { locationIds: [], educationLevelIds: [], fieldIds: [], categoryIds: [] };
@@ -49,6 +51,7 @@ const ROW_DEFAULTS = {
   organizationId: null, summary: null, description: null, applicationDeadline: null,
   workMode: null, workAuthorization: null, externalId: null, sourceType: null, sourceName: null,
   postedAt: null, firstSeenAt: NOW, lastVerifiedAt: null, status: 'active', createdAt: NOW, updatedAt: NOW,
+  dedupeKey: null, duplicateOfId: null, dedupeExempt: false,
 };
 const rows = new Map<string, Stored>();
 
@@ -61,7 +64,22 @@ const byNewest = (left: Stored, right: Stored) =>
   compare(right.base.postedAt?.getTime() ?? -Infinity, left.base.postedAt?.getTime() ?? -Infinity)
   || compare(right.base.createdAt.getTime(), left.base.createdAt.getTime())
   || left.base.id.localeCompare(right.base.id);
+// Mirror matchScore() in the repository: the share of non-empty preference groups matched, 0-100.
+const PREFERENCE_GROUPS = ['categoryIds', 'fieldIds', 'educationLevelIds', 'locationIds'] as const;
+const scoreOf = ({ base, relations }: Stored, preferences: PreferenceIds) => {
+  const groups = PREFERENCE_GROUPS.filter(key => preferences[key].length);
+  const matched = groups.filter(key =>
+    (relations[key] as (string | number)[]).some(id => (preferences[key] as (string | number)[]).includes(id))
+    || (key === 'locationIds' && base.workMode === 'remote'));
+  return Math.round(matched.length * 100 / groups.length);
+};
 let lastListQuery: ListOpportunitiesQuery | undefined;
+let lastPreferences: PreferenceIds | undefined;
+// Signed-in test users, keyed by the X-Test-User header.
+const USER_PREFERENCES: Record<string, PreferenceIds> = {
+  'user-scholar': { locationIds: [COLUMBUS.id], educationLevelIds: [], fieldIds: [1], categoryIds: [2] },
+  'user-blank': { locationIds: [], educationLevelIds: [], fieldIds: [], categoryIds: [] },
+};
 
 function store({ compensation, relations, ...fields }: CreateOpportunityInput): string {
   const id = randomUUID();
@@ -95,29 +113,42 @@ app.use('/api/opportunities', createOpportunitiesRouter({
     if (req.headers['x-test-role'] !== 'member') return next();
     res.status(403).json({ error: 'Forbidden' });
   },
+  clerkUserIdOf: req => (req.headers['x-test-user'] as string | undefined) ?? null,
+  loadPreferences: async clerkUserId => USER_PREFERENCES[clerkUserId],
   resolveRepository: async () => ({
-    async list(query) {
+    async list(query, preferences) {
       lastListQuery = query;
+      lastPreferences = preferences;
       const term = query.q?.toLowerCase();
       const place = query.location?.toLowerCase();
       const matches = [...rows.values()].filter(({ base, relations }) =>
+        // Stands in for the SQL "duplicate_of_id is null" predicate.
+        base.duplicateOfId === null
         // Stands in for the SQL "deadline is null or deadline >= now()" predicate.
-        (query.includeExpired || query.status === 'expired' || base.applicationDeadline === null || base.applicationDeadline >= new Date())
+        && (query.includeExpired || query.status === 'expired' || base.applicationDeadline === null || base.applicationDeadline >= new Date())
         && (!query.status || base.status === query.status)
         && (!query.organizationId || base.organizationId === query.organizationId)
         && (!query.sourceName || base.sourceName === query.sourceName)
         && (!query.workMode || base.workMode === query.workMode)
-        // Mirrors the ILIKE '%q%' pair, including a null summary failing to match rather than excluding.
-        && (!term || base.title.toLowerCase().includes(term)
-          || (base.summary?.toLowerCase().includes(term) ?? false))
+        // Mirrors the three ILIKE '%q%' matches: a null summary or no organization fails to match rather than excluding.
+        && (!term || [base.title, base.summary, base.organizationId === ORGANIZATION.id ? ORGANIZATION.name : null]
+          .some(text => text?.toLowerCase().includes(term)))
         && (!query.category || relations.categoryIds
           .some(id => CATEGORIES[id as keyof typeof CATEGORIES]?.slug === query.category))
         && (!place || relations.locationIds.some(id => {
           const found = LOCATIONS[id as keyof typeof LOCATIONS];
           return found?.city?.toLowerCase() === place || found?.stateRegion?.toLowerCase() === place;
         })));
-      const ordered = [...matches].sort(query.sort === 'deadline' ? byDeadline : byNewest);
-      return { items: ordered.slice(query.offset, query.offset + query.limit).map(view), total: matches.length };
+      const recommended = query.sort === 'recommended' && preferences
+        && PREFERENCE_GROUPS.some(key => preferences[key].length) ? preferences : undefined;
+      const ordered = [...matches].sort(query.sort === 'deadline' ? byDeadline : recommended
+        ? (left, right) => scoreOf(right, recommended) - scoreOf(left, recommended) || byNewest(left, right)
+        : byNewest);
+      const page = ordered.slice(query.offset, query.offset + query.limit);
+      return {
+        items: page.map(row => recommended ? { ...view(row), matchScore: scoreOf(row, recommended) } : view(row)),
+        total: matches.length,
+      };
     },
     async findById(id) {
       const found = rows.get(id);
@@ -189,7 +220,7 @@ test('detail aggregates the organization and every relation in a stable order', 
     websiteUrl: 'https://example.invalid', logoUrl: null,
   });
   assert.deepEqual(body.locations, [BERLIN, COLUMBUS]);
-  assert.deepEqual(body.educationLevels.map(level => level.name), ['High School', 'Undergraduate']);
+  assert.deepEqual(body.educationLevels.map(level => level.name), ['High School', 'Bachelor']);
   assert.deepEqual(body.fields.map(field => field.slug), ['business', 'computer-science']);
   assert.deepEqual(body.categories.map(category => category.slug), ['internship', 'scholarship']);
 });
@@ -294,8 +325,8 @@ test('parsing collapses repeated IDs, accepts relation-only updates, and caps th
 const storeFor = (sourceName: string, overrides: Record<string, unknown>, ids: Partial<RelationIdsWrite> = {}) =>
   store({ ...payload({ sourceName, ...overrides }), relations: { ...NONE, ...ids } } as unknown as CreateOpportunityInput);
 
-const listing = async (query: string) => {
-  const response = await send('GET', `${base}?${query}`);
+const listing = async (query: string, user?: string) => {
+  const response = await fetch(`${base}?${query}`, { headers: user ? { 'X-Test-User': user } : {} });
   assert.equal(response.status, 200);
   return await response.json() as { data: OpportunityView[]; pagination: { total: number } };
 };
@@ -368,6 +399,29 @@ test('search and filters combine with AND and the total matches the filtered row
   assert.equal((await listing(`${scoped}&location=ohio`)).pagination.total, 2);
 });
 
+test('search matches the organization name as well as the title, and % and _ match literally', async () => {
+  const sourceName = `organization-${randomUUID()}`;
+  storeFor(sourceName, { title: 'Research Assistant', organizationId: ORGANIZATION.id });
+  // No organization, so only the title can match.
+  storeFor(sourceName, { title: 'Campus Lab Technician' });
+  for (const title of ['100% Remote Internship', '1000 Remote Internships', 'Data_Science Intern', 'Data Science Intern']) {
+    storeFor(sourceName, { title });
+  }
+
+  for (const [q, titles] of [
+    // Only the organization, Demo Campus Lab, holds this text.
+    ['demo%20campus', ['Research Assistant']],
+    ['research', ['Research Assistant']],
+    ['campus%20lab', ['Campus Lab Technician', 'Research Assistant']],
+    ['100%25', ['100% Remote Internship']],
+    ['data_science', ['Data_Science Intern']],
+  ] as const) {
+    const body = await listing(`sourceName=${sourceName}&q=${q}`);
+    assert.deepEqual(body.data.map(row => row.title).sort(), titles, q);
+    assert.equal(body.pagination.total, titles.length, q);
+  }
+});
+
 test('an unknown category slug or location returns an empty page, not an error', async () => {
   const sourceName = `unknown-${randomUUID()}`;
   storeFor(sourceName, { title: 'Campus Internship' }, { categoryIds: [1], locationIds: [COLUMBUS.id] });
@@ -412,6 +466,27 @@ test('the parsed query reaches the repository exactly as validated', async () =>
     category: 'internship', location: 'Columbus', workMode: 'remote',
     sort: 'newest', includeExpired: false,
   });
+});
+
+test('the real search SQL escapes q and matches the organization name in both the page and the count', async t => {
+  // The fake above stands in for the SQL, so run the real Drizzle/Neon query generation without a database.
+  process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/opportunities_test';
+  const { opportunitiesRepository } = await import('../src/modules/opportunities/opportunities.repository');
+  const requests: { query: string; params: unknown[] }[] = [];
+  const previousFetch = neonConfig.fetchFunction;
+  t.after(() => { neonConfig.fetchFunction = previousFetch; });
+  neonConfig.fetchFunction = async (_url: RequestInfo | URL, init?: RequestInit) => {
+    requests.push(JSON.parse(init!.body as string));
+    return new Response(JSON.stringify({ fields: [], rows: [], rowCount: 0, command: 'SELECT' }));
+  };
+
+  await opportunitiesRepository.list({ limit: 20, offset: 0, q: '50%_off', sort: 'newest', includeExpired: false });
+  assert.equal(requests.length, 2);
+  for (const { query, params } of requests) {
+    assert.match(query, /exists \(select 1 from "organizations" where \("organizations"\."id" = "opportunities"\."organization_id" and "organizations"\."name" ilike \$\d+\)\)/);
+    // Title, summary and organization name each get the escaped pattern.
+    assert.equal(params.filter(param => param === '%50\\%\\_off%').length, 3);
+  }
 });
 
 const DAY = 86_400_000;
@@ -487,6 +562,18 @@ test('status=expired lists rows past their deadline without includeExpired', asy
   assert.deepEqual(expired.data.map(row => row.title), ['Marked expired']);
 });
 
+test('a row linked to its visible duplicate is left out of the list and still opens by id', async () => {
+  const sourceName = `duplicate-${randomUUID()}`;
+  const visible = storeFor(sourceName, { title: 'Listed on board one' });
+  const hidden = storeFor(sourceName, { title: 'Listed on board two' });
+  rows.get(hidden)!.base.duplicateOfId = visible;
+
+  const listed = await listing(`sourceName=${sourceName}&includeExpired=true`);
+  assert.deepEqual(listed.data.map(row => row.id), [visible]);
+  assert.equal(listed.pagination.total, 1);
+  assert.equal((await detail(hidden)).title, 'Listed on board two');
+});
+
 test('the route rejects an invalid sort or includeExpired with a 400', async () => {
   for (const query of ['sort=oldest', 'sort=', 'includeExpired=yes', 'includeExpired=1']) {
     const response = await send('GET', `${base}?${query}`);
@@ -514,4 +601,65 @@ test('regular members can still read opportunities', async () => {
   const id = await seed();
   assert.equal((await asMember('GET', base)).status, 200);
   assert.equal((await asMember('GET', `${base}/${id}`)).status, 200);
+});
+
+test('sort=recommended is accepted and the signed-in user\'s preferences reach the repository', async () => {
+  assert.equal(parseListQuery({ sort: 'recommended' }).sort, 'recommended');
+  const response = await fetch(`${base}?sort=recommended`, { headers: { 'X-Test-User': 'user-scholar' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(lastPreferences, USER_PREFERENCES['user-scholar']);
+});
+
+test('sort=recommended ranks by preference match, then newest, consistently across pages', async () => {
+  const sourceName = `recommended-${randomUUID()}`;
+  const day = (n: number) => new Date(NOW.getTime() + n * 86_400_000);
+  storeFor(sourceName, { title: 'Newest, unrelated', postedAt: day(5) }, { categoryIds: [1], fieldIds: [2] });
+  storeFor(sourceName, { title: 'Scholarship only', postedAt: day(1) }, { categoryIds: [2] });
+  storeFor(sourceName, { title: 'Scholarship in CS, Columbus', postedAt: day(0) },
+    { categoryIds: [2], fieldIds: [1], locationIds: [COLUMBUS.id] });
+  storeFor(sourceName, { title: 'Remote scholarship', postedAt: day(2), workMode: 'remote' }, { categoryIds: [2] });
+  storeFor(sourceName, { title: 'No relations', postedAt: day(3) });
+
+  // The user prefers a category, a field and a location, so each matched group is a third.
+  const expected = [
+    ['Scholarship in CS, Columbus', 100],
+    ['Remote scholarship', 67], // remote counts as any preferred location
+    ['Scholarship only', 33],
+    ['Newest, unrelated', 0], // ties fall back to newest
+    ['No relations', 0],
+  ];
+  const all = await listing(`sourceName=${sourceName}&sort=recommended`, 'user-scholar');
+  assert.deepEqual(all.data.map(row => [row.title, row.matchScore]), expected);
+  // Low scores are ranked last, never filtered out.
+  assert.equal(all.pagination.total, 5);
+
+  const first = await listing(`sourceName=${sourceName}&sort=recommended&limit=2`, 'user-scholar');
+  const rest = await listing(`sourceName=${sourceName}&sort=recommended&limit=3&offset=2`, 'user-scholar');
+  assert.deepEqual([...first.data, ...rest.data].map(row => row.title), all.data.map(row => row.title));
+
+  // Filters still narrow the set that preferences rank.
+  const remote = await listing(`sourceName=${sourceName}&sort=recommended&workMode=remote`, 'user-scholar');
+  assert.deepEqual(remote.data.map(row => row.title), ['Remote scholarship']);
+});
+
+test('sort=recommended falls back to newest when signed out or without preferences', async () => {
+  const sourceName = `recommended-fallback-${randomUUID()}`;
+  storeFor(sourceName, { title: 'Older scholarship', postedAt: NOW }, { categoryIds: [2] });
+  storeFor(sourceName, { title: 'Newer internship', postedAt: new Date(NOW.getTime() + 86_400_000) }, { categoryIds: [1] });
+  const newest = ['Newer internship', 'Older scholarship'];
+
+  const anonymous = await listing(`sourceName=${sourceName}&sort=recommended`);
+  assert.deepEqual(anonymous.data.map(row => row.title), newest);
+  assert.equal(lastPreferences, undefined);
+  // Nothing was matched against, so no row claims a score.
+  assert.ok(anonymous.data.every(row => !('matchScore' in row)));
+
+  const blank = await listing(`sourceName=${sourceName}&sort=recommended`, 'user-blank');
+  assert.deepEqual(blank.data.map(row => row.title), newest);
+  assert.ok(blank.data.every(row => !('matchScore' in row)));
+
+  // A signed-in user who never asked for recommendations gets the plain order without a lookup.
+  await listing(`sourceName=${sourceName}`, 'user-scholar');
+  assert.equal(lastPreferences, undefined);
 });

@@ -2,7 +2,7 @@ import type { OpportunityView } from "@radar/contracts";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FeedMessage } from "@/features/opportunities/components/feed-message";
-import { getMeta, getTag } from "@/features/opportunities/components/opportunity-card";
+import { getMeta, getOrganizationLabel, getTag } from "@/features/opportunities/components/opportunity-card";
 import { discoveryCategoryFor } from "@/features/opportunities/discovery-categories";
 import { OpportunityCard } from "./OpportunityCard";
 
@@ -13,7 +13,7 @@ const OTHER = { slug: "other", label: "Other" };
 const UPCOMING_COUNT = 4;
 
 // An opportunity's first category decides its section, icon and badge colour.
-function categoryOf(opportunity: OpportunityView) {
+export function categoryOf(opportunity: OpportunityView) {
   const [first] = opportunity.categories;
   return first ? discoveryCategoryFor(first) : OTHER;
 }
@@ -29,12 +29,40 @@ function groupByCategory(opportunities: OpportunityView[]): Group[] {
   return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
+export function FilterChips({
+  label,
+  options,
+  active,
+  onChange,
+}: {
+  label: string;
+  options: { slug: string; label: string }[];
+  active: string;
+  onChange: (slug: string) => void;
+}) {
+  return (
+    <div className="sorting-opportunities" role="group" aria-label={label}>
+      {options.map(({ slug, label }) => (
+        <button
+          key={slug}
+          type="button"
+          className={active === slug ? `${slug} active-filter` : slug}
+          aria-pressed={active === slug}
+          onClick={() => onChange(slug)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function SavedCard({ opportunity }: { opportunity: OpportunityView }) {
   return (
     <OpportunityCard
       opportunityId={opportunity.id}
       title={opportunity.title}
-      organization={opportunity.organization?.name ?? ""}
+      organization={getOrganizationLabel(opportunity) ?? ""}
       badge={getTag(opportunity) ?? ""}
       date={getMeta(opportunity)}
       category={categoryOf(opportunity).slug}
@@ -79,19 +107,12 @@ export function SavedOpportunities({
 
   return (
     <>
-      <div className="sorting-opportunities">
-        {[{ slug: "all", label: "All" }, ...groups].map(({ slug, label }) => (
-          <button
-            key={slug}
-            type="button"
-            className={active === slug ? `${slug} active-filter` : slug}
-            aria-pressed={active === slug}
-            onClick={() => setActiveCategory(slug)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <FilterChips
+        label="Filter saved opportunities by category"
+        options={[{ slug: "all", label: "All" }, ...groups]}
+        active={active}
+        onChange={setActiveCategory}
+      />
 
       {groups
         .filter((group) => active === "all" || group.slug === active)

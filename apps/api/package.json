@@ -13,11 +13,13 @@
     "@clerk/express": "^2.1.69",
     "@radar/contracts": "*",
     "@radar/database": "*",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "dotenv": "^17.0.0",
     "express": "^5.1.0"
   },
   "devDependencies": {
+    "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0"
   }

@@ -45,7 +45,7 @@ export function SearchBar({
       <Input
         type="search"
         aria-label="Search opportunities"
-        placeholder="Search opportunities by keyword…"
+        placeholder="Search opportunities"
         maxLength={MAX_SEARCH_LENGTH}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

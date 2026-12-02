@@ -3,8 +3,8 @@ import React from "react";
 
 const Calendar = () => {
   return (
-    <View>
-      <Text>calendar</Text>
+    <View className="flex-1 bg-canvas">
+      <Text className="text-ink">calendar</Text>
     </View>
   );
 };

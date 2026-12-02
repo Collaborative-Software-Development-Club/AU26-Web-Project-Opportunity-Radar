@@ -29,6 +29,34 @@
       "when": 1793728794561,
       "tag": "0003_users_is_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795876688350,
+      "tag": "0004_amusing_pet_avengers",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795897786854,
+      "tag": "0005_five_education_levels",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796081229448,
+      "tag": "0006_applied_opportunities",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796181240096,
+      "tag": "0007_applied_status",
+      "breakpoints": true
     }
   ]
 }
