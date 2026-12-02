@@ -6,6 +6,7 @@ import { DiscoveryPage } from '../features/opportunities/discovery-page';
 import { OrganizationPage } from '@/features/organizations/OrganizationPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { OnboardingPage } from '../features/onboarding/onboardingPage';
+import { OpportunityRedirect } from '../features/opportunities/opportunity-redirect';
 
 export const router = createBrowserRouter([
   {
@@ -13,6 +14,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <DiscoveryPage /> },
       { path: 'organizations/:id', element: <OrganizationPage />},
+      { path: 'opportunities/:id', element: <OpportunityRedirect /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'onboarding', element: (
         <>
