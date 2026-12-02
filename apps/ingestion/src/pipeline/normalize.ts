@@ -283,8 +283,8 @@ const DEADLINE = new RegExp(
 	+ String.raw`(?:(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])|${MONTH_NAME}\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4}))?|(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?${MONTH_NAME}(?:,?\s+(\d{4}))?)`,
 	'gi');
 
-// The first stated deadline that falls on or after the posting date and at most 12 months after it, or 6 months for a date
-// with no year, which takes the first year that puts it on or after the posting date. A priority deadline is not the deadline.
+// The first stated deadline that falls on or after the posting date and at most 12 months after it. A date with no year
+// takes the first year that puts it on or after the posting date. Like the other sources, the deadline is the end of that UTC day.
 function deadlineIn(text: string, postedAt: Date | null): Date | null {
 	if (!postedAt) return null;
 	const latest = new Date(postedAt);
