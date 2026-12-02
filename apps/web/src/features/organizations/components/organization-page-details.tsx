@@ -3,21 +3,6 @@ import { OrganizationDetail } from "@radar/contracts"
 import { OpportunityCard } from "@/features/opportunities/components/opportunity-card";
 import { Button } from "@/components/ui/button";
 
-const formateDate = (data: OrganizationDetail) => {
-    let created: string = "";
-    let updated: string = "";
-    if(data.createdAt !== null){
-        let dCreated: Date = new Date(Date.parse(data.createdAt));
-        created = `Created ${dCreated.getMonth()+1}/${dCreated.getDate()}/${dCreated.getFullYear()}`;
-    }
-    if(data.updatedAt !== null){
-        created += " - ";
-        let dUpdated: Date = new Date(Date.parse(data.updatedAt));
-        updated = `Last Updated ${dUpdated.getMonth()+1}/${dUpdated.getDate()}/${dUpdated.getFullYear()}`;
-    }
-    return <p className="align-middle">{created + updated}</p>;
-}
-
 export function OragnizationPageDetails(data: OrganizationDetail){
     return(
         <section>
@@ -27,8 +12,6 @@ export function OragnizationPageDetails(data: OrganizationDetail){
                     data.websiteUrl !== null && 
                     <Button className="button button-secondary" onClick={() =>{window.open(data.websiteUrl!, "_blank", "noopener,noreferrer")}}>Visit Website</Button>
                 }
-                
-                {formateDate(data)}
             </span>
             
 
