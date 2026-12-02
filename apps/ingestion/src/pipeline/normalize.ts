@@ -278,7 +278,7 @@ function freehireLocations(job: FreehireRecord['job']): NormalizedLocation[] {
 // Numeric dates are read month first, as US postings write them.
 const MONTH_NAME = String.raw`(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?`;
 const DEADLINE = new RegExp(
-	String.raw`(?:closing date|application deadline|deadline to apply|applications?\s+(?:will\s+)?(?:close|closes|are due|due)|apply\s+(?:by|before|no later than)|accepted\s+(?:through|until)|posting closes|submit\b[^.\n]{0,80}?\b(?:by|until))`
+	String.raw`(?:closing date|deadline to apply|deadline\b|applications?\s+(?:will\s+)?(?:close|closes|closing|are due|due)|apply\s+(?:by|before|no later than)|accepted\s+(?:through|until)|posting closes|(?:anticipated|expected|scheduled)\s+to\s+close|submit\b[^.\n]{0,80}?\b(?:by|until))`
 	+ String.raw`\W*(?:(?:is|on)\s+)?\W*(?:[a-z]+day,?\s+)?`
 	+ String.raw`(?:(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])|${MONTH_NAME}\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?|(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?${MONTH_NAME}(?:,?\s+(\d{4}))?)`,
 	'gi');

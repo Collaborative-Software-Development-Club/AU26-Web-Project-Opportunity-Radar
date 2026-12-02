@@ -167,6 +167,10 @@ test('reads an application deadline only from a deadline phrase next to a date',
 	// No year: the first such date on or after the posting date.
 	assert.equal(deadline('Apply by January 15.'), '2027-01-15T23:59:59.999Z');
 	assert.equal(deadline('Apply by Friday, December 4'), '2026-12-04T23:59:59.999Z');
+	assert.equal(deadline('Deadline: Monday, January 4 at 11:59 PM ET'), '2027-01-04T23:59:59.999Z');
+	assert.equal(deadline('The deadline is *December 31st, 2026.*'), '2026-12-31T23:59:59.999Z');
+	assert.equal(deadline('*Applications Closing:* December 11th. (Subject to change.)'), '2026-12-11T23:59:59.999Z');
+	assert.equal(deadline('This position is anticipated to close on Dec 3, 2026.'), '2026-12-03T23:59:59.999Z');
 	// Before the posting date, more than 12 months after it, or not a calendar date.
 	assert.equal(deadline('Application deadline: 11/01/2026'), null);
 	assert.equal(deadline('Application deadline: 12/15/2027'), null);
@@ -178,6 +182,8 @@ test('reads an application deadline only from a deadline phrase next to a date',
 		'This position was posted on 11/27/2026. The application deadline for this position is 45 days from the posting date.',
 		'Application Window Notice Nov 30 2026 12:00 AM: the window stays open until at least that date.',
 		'Applications will be accepted on an ongoing basis until the requisition is closed.',
+		'You will juggle multiple assignments and deadlines. The internship runs June 7 through August 13, 2027.',
+		'Thrives in a deadline-driven setting. Start date: January 4, 2027.',
 	]) assert.equal(deadline(text), null, text);
 	assert.equal(deadline('Closing date: 1/15/2027', null), null);
 });
