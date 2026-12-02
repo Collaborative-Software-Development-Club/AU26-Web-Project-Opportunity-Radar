@@ -6,7 +6,11 @@ type ClerkProps = ComponentProps<typeof ClerkProvider>;
 const HOVER = { '&:hover': { backgroundColor: '#F5F2EC' } };
 
 const appearance = {
-  options: { logoImageUrl: '/favicon.svg', socialButtonsVariant: 'blockButton' },
+  options: {
+    logoImageUrl: '/favicon.svg',
+    socialButtonsVariant: 'blockButton',
+    unsafe_disableDevelopmentModeWarnings: true,
+  },
   variables: {
     colorPrimary: '#173b31',
     colorPrimaryForeground: '#ffffff',
