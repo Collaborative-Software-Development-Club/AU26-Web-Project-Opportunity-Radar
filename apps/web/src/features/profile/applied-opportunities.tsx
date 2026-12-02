@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { statusLabel, statusOptions } from "@/features/applied/application-statuses";
 import { useApplied } from "@/features/applied/use-applied";
 import { FeedMessage } from "@/features/opportunities/components/feed-message";
-import { getOrganizationLabel, getTag } from "@/features/opportunities/components/opportunity-card";
+import { deadlinePassed, getMeta, getOrganizationLabel, getTag } from "@/features/opportunities/components/opportunity-card";
 import { useApi } from "@/lib/api";
 import { OpportunityCard } from "./OpportunityCard";
 import { FilterChips, categoryOf } from "./SavedOpportunities";
@@ -130,7 +130,7 @@ export function AppliedOpportunities({
             badge={getTag(opportunity) ?? ""}
             date={`Applied ${dateFormat.format(new Date(appliedAt))}${
               status === "applied" ? "" : ` · Updated ${dateFormat.format(new Date(statusChangedAt))}`
-            }`}
+            }${deadlinePassed(opportunity) ? ` · ${getMeta(opportunity)}` : ""}`}
             category={categoryOf(opportunity).slug}
             trailing={
               <div className="flex items-center gap-1 self-start" onClick={(event) => event.stopPropagation()}>
