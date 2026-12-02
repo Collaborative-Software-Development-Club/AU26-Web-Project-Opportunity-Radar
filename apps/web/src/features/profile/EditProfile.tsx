@@ -4,10 +4,39 @@ import { useApi } from "../../lib/api"
 import type { UserProfileView } from '@radar/contracts'
 import { useApiQuery } from '@/hooks/use-api-query'
 
+
 type EditProfileProps = {
     onClose: () => void
     onSaved: () => void
     user: UserProfileView
+}
+
+type OptionButtonsProps<Id extends string | number> = {
+    options?: { id: Id; name: string }[]
+    selected: Id[]
+    onChange: (update: (previous: Id[]) => Id[]) => void
+    disabled: boolean
+}
+
+function OptionButtons<Id extends string | number>({ options, selected, onChange, disabled }: OptionButtonsProps<Id>) {
+    return options?.map((option) => (
+        <button
+            key={option.id}
+            type="button"
+            className={`edit-profile-option ${selected.includes(option.id) ? "selected" : ""}`}
+            aria-pressed={selected.includes(option.id)}
+            disabled={disabled}
+            onClick={() =>
+                onChange((previous) =>
+                    previous.includes(option.id)
+                        ? previous.filter((id) => id !== option.id)
+                        : [...previous, option.id]
+                )
+            }
+        >
+            {option.name}
+        </button>
+    ))
 }
 
 export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
@@ -19,6 +48,7 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
     } = useApiQuery("lookups", (api, signal) =>
         api.lookups.list({ signal })
     )
+
     const [isSaving, setIsSaving] = useState(false)
     const [error, setError] = useState("")
     const [name, setName] = useState(
@@ -32,6 +62,8 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
         user.preferences.fields.map((field) => field.id))
     const [categoryIds, setCategoryIds] = useState(
         user.preferences.categories.map((category) => category.id))
+    const [locationSearch, setLocationSearch] = useState("")
+    const optionsDisabled = lookupsLoading || !!lookupsError || isSaving
 
     async function handleSave() {
         if (!name.trim() || isSaving || lookupsLoading || lookupsError || !lookups) return
@@ -64,8 +96,14 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
     return (
         <section className="edit-profile-overlay">
             <div className="edit-profile-card">
-                <h1>Edit Profile</h1>
-                <p>Hold Cmd (Mac) or Ctrl (Windows) to select multiple preferences.</p>
+                <button type="button" className="edit-profile-close" onClick={onClose} aria-label="Close edit profile" disabled={isSaving}>
+                        ×
+                </button>
+                <div className="edit-profile-header">
+                    <h1>Edit Profile</h1>
+                </div>
+
+                <p>Update your personal information and opportunity preferences.</p>
                 {lookupsLoading && <p>Loading preference options...</p>}
 
                 {!!lookupsError && (
@@ -97,100 +135,96 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
 
                     <div>
                         <label htmlFor="edit-location">Location</label>
-                        <select
+
+                        <input
                             id="edit-location"
-                            multiple
-                            value={locationIds}
-                            disabled={lookupsLoading || !!lookupsError || isSaving}
+                            type="search"
+                            placeholder="Search for a location..."
+                            value={locationSearch}
                             onChange={(event) =>
-                                setLocationIds(
-                                    Array.from(
-                                        event.currentTarget.selectedOptions,
-                                        (option) => option.value
-                                    )
-                                )
+                                setLocationSearch(event.target.value)
                             }
-                        >
-                            {lookups?.data.locations.map((option) => (
-                                <option key={option.id} value={option.id}>
-                                    {[option.city, option.stateRegion, option.country]
-                                        .filter(Boolean)
-                                        .join(", ")}
-                                </option>
-                            ))}
-                        </select>
+                            disabled={lookupsLoading || !!lookupsError || isSaving}
+                        />
+
+                        <div className="edit-location-results">
+                            <OptionButtons
+                                options={lookups?.data.locations
+                                    .map((option) => ({
+                                        id: option.id,
+                                        name: [option.city, option.stateRegion, option.country]
+                                            .filter(Boolean)
+                                            .join(", "),
+                                    }))
+                                    .filter((option) =>
+                                        option.name.toLowerCase().includes(locationSearch.toLowerCase())
+                                    )}
+                                selected={locationIds}
+                                onChange={setLocationIds}
+                                disabled={optionsDisabled}
+                            />
+                        </div>
+
+                        <p className="edit-profile-hint">
+                            {locationIds.length} location(s) selected
+                        </p>
                     </div>
 
                     <div>
-                        <label htmlFor="edit-education">Level of Education</label>
-                        <select
-                            id="edit-education"
-                            multiple
-                            value={educationLevelIds.map(String)}
-                            disabled={lookupsLoading || !!lookupsError || isSaving}
-                            onChange={(event) =>
-                                setEducationLevelIds(
-                                    Array.from(
-                                        event.currentTarget.selectedOptions,
-                                        (option) => Number(option.value)
-                                    )
-                                )
-                            }
-                        >
-                            {lookups?.data.educationLevels.map((option) => (
-                                <option key={option.id} value={option.id}>
-                                    {option.name}
-                                </option>
-                            ))}
-                        </select>
+                    <span id="edit-education-label">
+                        Level of Education
+                    </span>
+
+                    <div
+                        className="edit-profile-options"
+                        role="group"
+                        aria-labelledby="edit-education-label"
+                    >
+                        <OptionButtons
+                            options={lookups?.data.educationLevels}
+                            selected={educationLevelIds}
+                            onChange={setEducationLevelIds}
+                            disabled={optionsDisabled}
+                        />
+                    </div>
                     </div>
 
                     <div>
-                        <label htmlFor="edit-study">Area of Study</label>
-                        <select
-                            id="edit-study"
-                            multiple
-                            value={fieldIds.map(String)}
-                            disabled={lookupsLoading || !!lookupsError || isSaving}
-                            onChange={(event) =>
-                                setFieldIds(
-                                    Array.from(
-                                        event.currentTarget.selectedOptions,
-                                        (option) => Number(option.value)
-                                    )
-                                )
-                            }
+                        <span id="edit-study-label">
+                            Area of Study
+                        </span>
+
+                        <div
+                            className="edit-profile-options"
+                            role="group"
+                            aria-labelledby="edit-study-label"
                         >
-                            {lookups?.data.fields.map((option) => (
-                                <option key={option.id} value={option.id}>
-                                    {option.name}
-                                </option>
-                            ))}
-                        </select>
+                            <OptionButtons
+                                options={lookups?.data.fields}
+                                selected={fieldIds}
+                                onChange={setFieldIds}
+                                disabled={optionsDisabled}
+                            />
+                        </div>
                     </div>
 
                     <div>
-                        <label htmlFor="edit-looking-for">Looking For</label>
-                        <select
-                            id="edit-looking-for"
-                            multiple
-                            value={categoryIds.map(String)}
-                            disabled={lookupsLoading || !!lookupsError || isSaving}
-                            onChange={(event) =>
-                                setCategoryIds(
-                                    Array.from(
-                                        event.currentTarget.selectedOptions,
-                                        (option) => Number(option.value)
-                                    )
-                                )
-                            }
+                        <span id="edit-category-label">
+                            Looking For
+                        </span>
+
+                        <div
+                            className="edit-profile-options"
+                            role="group"
+                            aria-labelledby="edit-category-label"
                         >
-                            {lookups?.data.categories.map((option) => (
-                                <option key={option.id} value={option.id}>
-                                    {option.name}
-                                </option>
-                            ))}
-                        </select>
+                            <OptionButtons
+                                options={lookups?.data.categories}
+                                selected={categoryIds}
+                                onChange={setCategoryIds}
+                                disabled={optionsDisabled}
+                            />
+                        </div>
                     </div>
                 </div>
 
