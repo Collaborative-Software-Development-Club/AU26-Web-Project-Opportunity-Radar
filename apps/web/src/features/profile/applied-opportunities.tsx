@@ -165,6 +165,11 @@ export function AppliedOpportunities({
                   aria-label={`Remove ${opportunity.title} from applied`}
                   onClick={() => {
                     setRemoved((previous) => new Set(previous).add(opportunity.id));
+                    setChanges((map) => {
+                      const next = new Map(map);
+                      next.delete(opportunity.id);
+                      return next;
+                    });
                     setApplied(opportunity.id, false);
                   }}
                 >
