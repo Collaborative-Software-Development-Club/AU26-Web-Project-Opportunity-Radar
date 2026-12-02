@@ -66,7 +66,7 @@ function OpportunityPopoutDetails({
   opportunity: OpportunityView;
   onOpenFullPage?: () => void;
 }) {
-  const active = opportunity.status === "active";
+  const active = opportunity.status === "active" && !deadlinePassed(opportunity);
   const { isApplied, askIfApplied } = useApplied();
   const askAfterVisit = () => askIfApplied({ id: opportunity.id, title: opportunity.title });
 
@@ -151,7 +151,10 @@ function OpportunityPopoutDetails({
 
 function getDeadlineLabel(opportunity: OpportunityView) {
   if (!opportunity.applicationDeadline) return "No deadline listed";
-  const deadline = new Date(opportunity.applicationDeadline);
-  const label = dateFormat.format(deadline);
-  return deadline.getTime() < Date.now() ? `Deadline passed (${label})` : `Apply by ${label}`;
+  const label = dateFormat.format(new Date(opportunity.applicationDeadline));
+  return deadlinePassed(opportunity) ? `Deadline passed (${label})` : `Apply by ${label}`;
+}
+
+function deadlinePassed({ applicationDeadline }: OpportunityView) {
+  return !!applicationDeadline && new Date(applicationDeadline).getTime() < Date.now();
 }
