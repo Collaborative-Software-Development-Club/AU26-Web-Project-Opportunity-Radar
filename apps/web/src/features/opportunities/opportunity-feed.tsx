@@ -36,7 +36,9 @@ export function OpportunityFeed({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <CategoryFilter
-            categories={categories}
+            categories={DISCOVERY_CATEGORIES.flatMap(({ slug }) =>
+              categories.find((category) => category.slug === slug) ?? [],
+            )}
             active={filters.category}
             onChange={(category) => update({ category })}
           />
