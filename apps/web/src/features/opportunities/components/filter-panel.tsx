@@ -28,13 +28,13 @@ export function FilterPanel({
   onChange: (changes: Partial<DiscoveryFilters>) => void;
   onClear: () => void;
 }) {
-  const { states, cities } = locationOptions(locations);
+  const { states } = locationOptions(locations);
   const workModes = WORK_MODES.map((mode) => ({ label: WORK_MODE_LABELS[mode], value: mode }));
 
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Select
-        items={[{ label: "Any location", value: null }, ...states, ...cities]}
+        items={[{ label: "Any location", value: null }, ...states]}
         value={filters.location ?? null}
         onValueChange={(location) => onChange({ location: location ?? undefined })}
       >
@@ -44,7 +44,6 @@ export function FilterPanel({
         <SelectContent>
           <SelectItem value={null}>Any location</SelectItem>
           <OptionGroup label="States" options={states} />
-          <OptionGroup label="Cities" options={cities} />
         </SelectContent>
       </Select>
 
@@ -92,16 +91,10 @@ function OptionGroup({ label, options }: { label: string; options: Option[] }) {
 
 function locationOptions(locations: LocationView[]) {
   const states = new Map<string, Option>();
-  const cities = new Map<string, Option>();
-  for (const { city, stateRegion } of locations) {
+  for (const { stateRegion } of locations) {
     if (stateRegion && !states.has(stateRegion))
       states.set(stateRegion, { label: stateRegion, value: stateRegion });
-    if (city && !cities.has(city))
-      cities.set(city, { label: [city, stateRegion].filter(Boolean).join(", "), value: city });
   }
   const byLabel = (a: Option, b: Option) => a.label.localeCompare(b.label);
-  return {
-    states: [...states.values()].sort(byLabel),
-    cities: [...cities.values()].filter(({ value }) => !states.has(value)).sort(byLabel),
-  };
+  return { states: [...states.values()].sort(byLabel) };
 }
