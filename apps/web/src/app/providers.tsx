@@ -41,6 +41,7 @@ const appearance = {
     socialButtonsBlockButton: HOVER,
     userButtonPopoverCard: { border: '1px solid #dedad2' },
     userButtonPopoverActionButton: HOVER,
+    userButtonPopoverActionButton__manageAccount: { display: 'none' },
   },
 } satisfies ClerkProps['appearance'];
 
