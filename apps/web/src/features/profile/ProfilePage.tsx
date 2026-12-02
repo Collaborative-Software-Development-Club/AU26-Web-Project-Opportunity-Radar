@@ -7,6 +7,7 @@ import { Preferences } from './Preferences'
 import { ProfileCompletion } from './ProfileCompletion'
 import { SavedOpportunities, UpcomingDeadlines } from './SavedOpportunities'
 import { useState } from 'react'
+import { CalendarView } from './CalendarView'
 import { EditProfile } from './EditProfile'
 
 export function ProfilePage() {
@@ -43,6 +44,7 @@ function ProfileContent() {
   const saved = useApiQuery('saved', (api, signal) => api.saved.list({ limit: 100 }, { signal }))
   const opportunities = saved.data?.data.map((item) => item.opportunity)
   const name = user ? `${user.firstName} ${user.lastName}`.trim() || user.email : ''
+  const [isCalendarView, setIsCalendarView] = useState(false);
 
   const profileFields = [
     !!user && !!`${user.firstName} ${user.lastName}`.trim(),
@@ -90,9 +92,18 @@ function ProfileContent() {
           </section>
 
           <section className="saved-opportunities">
-          <h2>Saved Opportunities</h2>
-
-          <SavedOpportunities opportunities={opportunities} error={saved.error} retry={saved.retry} />
+          <div className='flex flex-row gap-8'>
+            <h2>Saved Opportunities</h2>
+            <Button className='button button-secondary' onClick={() => setIsCalendarView((state) => !state)}>
+              {isCalendarView ? "Opportunity List" : "Calendar View"}
+            </Button>
+          </div>
+          
+          {isCalendarView && opportunities?.length && !saved.error ? 
+            <CalendarView opportunities={opportunities}></CalendarView>
+          : 
+            <SavedOpportunities opportunities={opportunities} error={saved.error} retry={saved.retry} />
+          }
           </section>
 
         </div>
