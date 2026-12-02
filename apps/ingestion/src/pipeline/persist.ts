@@ -4,7 +4,8 @@ import {
 	dedupeKey, locationKey, organizationKey, planDuplicateLinks, titleKey,
 	type DedupeInput, type DedupeRow, type DuplicateLinkChange,
 } from './dedupe';
-import type { NormalizedCompensation, NormalizedField, NormalizedLocation, NormalizedOpportunity, NormalizedOrganization } from './normalize';
+import { checkFreehireJob, type NormalizedCompensation, type NormalizedField, type NormalizedLocation, type NormalizedOpportunity, type NormalizedOrganization } from './normalize';
+import { FREEHIRE_SOURCE_NAME, type FreehireJob } from '../sources/freehire';
 
 // `closed` is set only for a source that says which boards it read completely.
 export type LoadCounts = { inserted: number; updated: number; failed: number; closed?: number };
@@ -39,7 +40,11 @@ export type DedupeStore = Pick<OpportunityStore, 'applyDuplicateLinks'> & {
 	exemptFromDedupe(id: string): Promise<boolean>;
 };
 
-async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
+export type RecheckStore = Pick<OpportunityStore, 'listActiveExternalIds' | 'close' | 'expireOverdue'> & {
+	setDeadlines(sourceName: string, deadlines: { externalId: string; applicationDeadline: Date }[], now: Date): Promise<void>;
+};
+
+async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore & RecheckStore> {
 	const {
 		db, categories, educationLevels, fields, locations, opportunityCategories, opportunityCompensation, opportunityEducationLevels,
 		opportunityFields, opportunityLocations, opportunities, organizations,
@@ -220,6 +225,15 @@ async function createDatabaseStore(): Promise<OpportunityStore & DedupeStore> {
 				db.update(opportunities).set({ duplicateOfId, updatedAt: new Date() }).where(eq(opportunities.id, id))));
 		},
 
+		async setDeadlines(sourceName, deadlines, now) {
+			await batch(deadlines.map(({ externalId, applicationDeadline }) =>
+				db.update(opportunities).set({ applicationDeadline, updatedAt: now }).where(and(
+					eq(opportunities.sourceName, sourceName),
+					eq(opportunities.externalId, externalId),
+					isNull(opportunities.applicationDeadline),
+				))));
+		},
+
 		async listStoredRows() {
 			const rows = await db.query.opportunities.findMany({
 				columns: {
@@ -361,6 +375,48 @@ export async function dedupeStoredRows(apply: boolean, store?: DedupeStore) {
 		ambiguous: ambiguous.map(group => group.ids.map(id => describe(byId.get(id)!))),
 		nearMisses: [...jobs.values()].filter(job => job.organizations.size > 1)
 			.map(job => ({ title: job.title, organizations: [...job.organizations.values()] })),
+	};
+}
+
+export async function recheckFreehire(
+	fetchJob: (slug: string) => Promise<FreehireJob | null>,
+	apply: boolean,
+	store?: RecheckStore,
+	now = new Date(),
+) {
+	const persistence = store ?? await createDatabaseStore();
+	const slugs = await persistence.listActiveExternalIds(FREEHIRE_SOURCE_NAME);
+	const toClose = { gone: [] as string[], closed: [] as string[], unseen: [] as string[] };
+	const deadlines: { externalId: string; applicationDeadline: Date }[] = [];
+	let failed = 0;
+	for (const slug of slugs) {
+		let check;
+		try {
+			check = checkFreehireJob(await fetchJob(slug), now);
+		} catch {
+			failed++;
+			continue;
+		}
+		if (check.close) toClose[check.close].push(slug);
+		else if (check.deadline) deadlines.push({ externalId: slug, applicationDeadline: check.deadline });
+	}
+
+	let closed = 0;
+	let expired = 0;
+	if (apply) {
+		const ids = [...toClose.gone, ...toClose.closed, ...toClose.unseen];
+		if (ids.length) closed = await persistence.close(FREEHIRE_SOURCE_NAME, ids, now);
+		await persistence.setDeadlines(FREEHIRE_SOURCE_NAME, deadlines, now);
+		expired = await persistence.expireOverdue(FREEHIRE_SOURCE_NAME, now);
+	}
+	return {
+		applied: apply,
+		checked: slugs.length,
+		failed,
+		toClose: { goneFromFreehire: toClose.gone.length, closedOnFreehire: toClose.closed.length, notSeenFor14Days: toClose.unseen.length },
+		deadlinesFound: deadlines.length,
+		closed,
+		expired,
 	};
 }
 

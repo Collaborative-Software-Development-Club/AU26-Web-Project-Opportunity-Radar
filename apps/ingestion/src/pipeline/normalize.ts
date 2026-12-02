@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import { ATS_BOARDS_SOURCE_NAME, atsBoardPrefix, type AtsName, type AtsPosting, type AtsRecord } from '../sources/ats-boards';
-import { FREEHIRE_SOURCE_NAME, type FreehireRecord } from '../sources/freehire';
+import { FREEHIRE_SOURCE_NAME, type FreehireJob, type FreehireRecord } from '../sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME, type GrantsGovSearchHit } from '../sources/grants-gov';
 import type { RawOpportunity } from '../sources/types';
 import { USAJOBS_SOURCE_NAME, type UsajobsRecord } from '../sources/usajobs';
@@ -346,6 +346,23 @@ function organizationOf(rawName: unknown, rawSlug?: unknown): NormalizedOrganiza
 	return slug ? { name, slug: slug.slice(0, 255) } : null;
 }
 
+const freehirePostedAt = (job: FreehireJob): Date | null => {
+	const posted = typeof job.posted_at === 'string' ? new Date(job.posted_at) : null;
+	return posted && !Number.isNaN(posted.getTime()) ? posted : null;
+};
+
+const FREEHIRE_UNSEEN_DAYS = 14;
+
+export type FreehireCheck = { close: 'gone' | 'closed' | 'unseen' | null; deadline: Date | null };
+
+export function checkFreehireJob(job: FreehireJob | null, now: Date): FreehireCheck {
+	if (!job) return { close: 'gone', deadline: null };
+	if (job.closed_at) return { close: 'closed', deadline: null };
+	const seen = typeof job.last_seen_at === 'string' ? Date.parse(job.last_seen_at) : NaN;
+	if (now.getTime() - seen > FREEHIRE_UNSEEN_DAYS * 86_400_000) return { close: 'unseen', deadline: null };
+	return { close: null, deadline: deadlineIn(htmlToText(textOf(job.description)), freehirePostedAt(job)) };
+}
+
 export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOpportunity {
 	const publicSlug = textOf(job.public_slug);
 	const title = textOf(job.title);
@@ -355,8 +372,7 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 	// The URL is rendered as a link for users, so only http(s) gets through.
 	if (!/^https?:$/.test(URL.parse(url)?.protocol ?? '')) throw new Error(`Freehire job ${publicSlug} has an invalid url.`);
 
-	const posted = typeof job.posted_at === 'string' ? new Date(job.posted_at) : null;
-	const postedAt = posted && !Number.isNaN(posted.getTime()) ? posted : null;
+	const postedAt = freehirePostedAt(job);
 	// The agent search returns the whole posting as plain text. Only a preview is stored; the education levels are matched on the full text.
 	const text = textOf(job.description);
 	const description = descriptionPreview(text);

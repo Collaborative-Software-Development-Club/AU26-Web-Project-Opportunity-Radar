@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { educationLevelsIn, normalizeFreehire } from '../src/pipeline/normalize';
+import { checkFreehireJob, educationLevelsIn, normalizeFreehire } from '../src/pipeline/normalize';
 import { extractFreehire, FREEHIRE_QUERIES, type FreehireJob } from '../src/sources/freehire';
 import { resetPoliteFetchState } from '../src/sources/politeFetch';
 
@@ -186,6 +186,22 @@ test('reads an application deadline only from a deadline phrase next to a date',
 		'Thrives in a deadline-driven setting. Start date: January 4, 2027.',
 	]) assert.equal(deadline(text), null, text);
 	assert.equal(deadline('Closing date: 1/15/2027', null), null);
+});
+
+test('re-check closes a job Freehire dropped, closed or has not seen for 14 days, and reads a deadline from its HTML', () => {
+	const now = new Date('2026-12-02T00:00:00Z');
+	const job = (fields: FreehireJob): FreehireJob => ({
+		...jobs[0]!, closed_at: null, last_seen_at: '2026-11-30T00:00:00Z', posted_at: '2026-11-20T00:00:00Z', description: '<p>About the role</p>', ...fields,
+	});
+	assert.deepEqual(checkFreehireJob(null, now), { close: 'gone', deadline: null });
+	assert.equal(checkFreehireJob(job({ closed_at: '2026-11-25T16:26:16Z' }), now).close, 'closed');
+	assert.equal(checkFreehireJob(job({ last_seen_at: '2026-11-17T23:59:59Z' }), now).close, 'unseen');
+	assert.deepEqual(checkFreehireJob(job({ last_seen_at: '2026-11-18T00:00:00Z' }), now), { close: null, deadline: null });
+	assert.equal(checkFreehireJob(job({ last_seen_at: undefined }), now).close, null);
+	assert.equal(
+		checkFreehireJob(job({ description: '<p><b>Closing Date:</b> 1/15/2027</p>' }), now).deadline?.toISOString(),
+		'2027-01-15T23:59:59.999Z',
+	);
 });
 
 test('files new-grad hits under their own category and marks closed postings', () => {

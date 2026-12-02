@@ -79,6 +79,21 @@ export async function fetchFreehirePage(
 	return { jobs: payload.data as FreehireJob[], total };
 }
 
+export const FREEHIRE_JOB_URL = 'https://freehire.me/api/v1/jobs/';
+
+export async function fetchFreehireJob(slug: string, fetchOptions: PoliteFetchOptions = {}): Promise<FreehireJob | null> {
+	let body: string;
+	try {
+		body = await politeFetch(`${FREEHIRE_JOB_URL}${encodeURIComponent(slug)}`, { ...fetchOptions, headers: { Accept: 'application/json' } });
+	} catch (error) {
+		if (error instanceof Error && error.message.startsWith('HTTP 404 ')) return null;
+		throw error;
+	}
+	const job = (JSON.parse(body) as { data?: unknown }).data;
+	if (!job || typeof job !== 'object') throw new Error(`Freehire returned no job for ${slug}.`);
+	return job as FreehireJob;
+}
+
 // Runs each query in turn, de-duplicating by public_slug; maxResults caps the hits kept from each query, not the whole run.
 // A hit whose title names no student role is left out and is not counted in `skipped`: Freehire matches quoted words
 // loosely, so the queries also return "Internship Program Manager" and "Early to Mid Career" roles.

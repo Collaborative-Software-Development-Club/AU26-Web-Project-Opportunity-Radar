@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  dedupeStoredRows, loadOpportunities, unlinkDuplicate, type DedupeStore, type OpportunityStore, type StoredDedupeRow,
+  dedupeStoredRows, loadOpportunities, recheckFreehire, unlinkDuplicate, type DedupeStore, type OpportunityStore, type RecheckStore,
+  type StoredDedupeRow,
 } from '../src/pipeline/persist';
 import { dedupeKey, type DedupeRow } from '../src/pipeline/dedupe';
 import {
@@ -242,4 +243,45 @@ test('the dedupe command reports a dry run, applies on request, and --unlink exe
   assert.deepEqual((await dedupeStoredRows(true, store)).linked, []);
   assert.equal(find('b').duplicateOfId, null);
   await assert.rejects(unlinkDuplicate('missing', store), /No opportunity has the id missing/);
+});
+
+test('recheckFreehire only reports without apply, and with it closes, fills deadlines and expires', async () => {
+  const now = new Date('2026-12-02T00:00:00Z');
+  const calls: string[] = [];
+  const store: RecheckStore = {
+    async listActiveExternalIds(source) { calls.push(`list ${source}`); return ['open', 'dated', 'closed', 'gone', 'stale', 'broken']; },
+    async close(_source, ids) { calls.push(`close ${ids.join(',')}`); return ids.length; },
+    async setDeadlines(_source, deadlines) {
+      calls.push(`deadlines ${deadlines.map(({ externalId, applicationDeadline }) => `${externalId}=${applicationDeadline.toISOString()}`).join(',')}`);
+    },
+    async expireOverdue() { calls.push('expire'); return 0; },
+  };
+  const seen = '2026-12-01T00:00:00Z';
+  const jobs: Record<string, FreehireJob | null> = {
+    open: { last_seen_at: seen, posted_at: '2026-11-20T00:00:00Z', description: '<p>Applications are reviewed on a rolling basis.</p>' },
+    dated: { last_seen_at: seen, posted_at: '2026-11-20T00:00:00Z', description: '<p>Apply by December 15, 2026.</p>' },
+    closed: { closed_at: '2026-11-25T00:00:00Z', last_seen_at: seen },
+    gone: null,
+    stale: { last_seen_at: '2026-11-10T00:00:00Z' },
+  };
+  const fetchJob = async (slug: string) => {
+    if (slug === 'broken') throw new Error('HTTP 500 Internal Server Error');
+    return jobs[slug] ?? null;
+  };
+
+  const dryRun = await recheckFreehire(fetchJob, false, store, now);
+  assert.deepEqual(dryRun, {
+    applied: false,
+    checked: 6,
+    failed: 1,
+    toClose: { goneFromFreehire: 1, closedOnFreehire: 1, notSeenFor14Days: 1 },
+    deadlinesFound: 1,
+    closed: 0,
+    expired: 0,
+  });
+  assert.deepEqual(calls, ['list freehire']);
+
+  calls.length = 0;
+  assert.equal((await recheckFreehire(fetchJob, true, store, now)).closed, 3);
+  assert.deepEqual(calls, ['list freehire', 'close gone,closed,stale', 'deadlines dated=2026-12-15T23:59:59.999Z', 'expire']);
 });
