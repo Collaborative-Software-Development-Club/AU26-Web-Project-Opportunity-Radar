@@ -22,7 +22,7 @@ type Financials = {
   fellowship: OpportunityListResponse;
   scholarship: OpportunityListResponse;
 };
-export function useJobs(buttonState: string) {
+export function useJobs(buttonState: string, q: string) {
   const api = useApi();
   const [jData, setData] = useState<Jobs | null>(null);
   const [jLoading, setLoading] = useState(false);
@@ -37,19 +37,19 @@ export function useJobs(buttonState: string) {
       try {
         const [internships, research, volunteer, newGrad] = await Promise.all([
           api.opportunities.list(
-            { limit: undefined, category: "internship" },
+            { limit: undefined, category: "internship", q },
             { signal },
           ),
           api.opportunities.list(
-            { limit: undefined, category: "research" },
+            { limit: undefined, category: "research", q },
             { signal },
           ),
           api.opportunities.list(
-            { limit: undefined, category: "volunteer" },
+            { limit: undefined, category: "volunteer", q },
             { signal },
           ),
           api.opportunities.list(
-            { limit: undefined, category: "new-grad" },
+            { limit: undefined, category: "new-grad", q },
             { signal },
           ),
         ]);
@@ -69,12 +69,12 @@ export function useJobs(buttonState: string) {
 
     void load();
     return () => controller.abort();
-  }, [buttonState]);
+  }, [buttonState, q]);
 
   return { jData, jLoading, jError };
 }
 
-export function useEvents(buttonState: string) {
+export function useEvents(buttonState: string, q: string) {
   const api = useApi();
   const [evData, setData] = useState<Events | null>(null);
   const [evLoading, setLoading] = useState(false);
@@ -89,7 +89,7 @@ export function useEvents(buttonState: string) {
       try {
         const [hackathon] = await Promise.all([
           api.opportunities.list(
-            { limit: undefined, category: "hackathon" },
+            { limit: undefined, category: "hackathon", q },
             { signal },
           ),
         ]);
@@ -109,12 +109,12 @@ export function useEvents(buttonState: string) {
 
     void load();
     return () => controller.abort();
-  }, [buttonState]);
+  }, [buttonState, q]);
 
   return { evData, evLoading, evError };
 }
 
-export function useFinancials(buttonState: string) {
+export function useFinancials(buttonState: string, q: string) {
   const api = useApi();
   const [fiData, setData] = useState<Financials | null>(null);
   const [fiLoading, setLoading] = useState(false);
@@ -129,15 +129,15 @@ export function useFinancials(buttonState: string) {
       try {
         const [grant, fellowship, scholarship] = await Promise.all([
           api.opportunities.list(
-            { limit: undefined, category: "grant" },
+            { limit: undefined, category: "grant", q },
             { signal },
           ),
           api.opportunities.list(
-            { limit: undefined, category: "fellowship" },
+            { limit: undefined, category: "fellowship", q },
             { signal },
           ),
           api.opportunities.list(
-            { limit: undefined, category: "scholarship" },
+            { limit: undefined, category: "scholarship", q },
             { signal },
           ),
         ]);
@@ -157,7 +157,7 @@ export function useFinancials(buttonState: string) {
 
     void load();
     return () => controller.abort();
-  }, [buttonState]);
+  }, [buttonState, q]);
 
   return { fiData, fiLoading, fiError };
 }

@@ -43,6 +43,7 @@ const Discovery = () => {
   const insets = useSafeAreaInsets();
   const [buttonState, setButtonState] = useState("Job/Work");
   const [searchState, setSearchState] = useState("");
+  const [query, setQuery] = useState("");
   const [filterState, setFilterState] = useState(false);
   const [filters, setFilters] = useState<
     Record<string, Record<string, boolean>>
@@ -56,9 +57,13 @@ const Discovery = () => {
         ? EventDisplay
         : FinancialDisplay;
   const [fontsLoaded] = useFonts({ Lora_700Bold });
-  const { jData, jLoading, jError } = useJobs(buttonState);
-  const { evData, evLoading, evError } = useEvents(buttonState);
-  const { fiData, fiLoading, fiError } = useFinancials(buttonState);
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(searchState.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchState]);
+  const { jData, jLoading, jError } = useJobs(buttonState, query);
+  const { evData, evLoading, evError } = useEvents(buttonState, query);
+  const { fiData, fiLoading, fiError } = useFinancials(buttonState, query);
 
   const isJobsTab = buttonState === "Job/Work";
 
@@ -103,10 +108,7 @@ const Discovery = () => {
       (workModes.length === 0 ||
         (opportunity.workMode !== null &&
           workModes.includes(opportunity.workMode))) &&
-      (!paidOnly || opportunity.compensation?.isPaid === true) &&
-      (!searchState ||
-        opportunity.organization?.name.includes(searchState) ||
-        opportunity.title.includes(searchState)),
+      (!paidOnly || opportunity.compensation?.isPaid === true),
   );
 
   const loading =
@@ -177,6 +179,7 @@ const Discovery = () => {
               keyboardAppearance={dark ? "dark" : "light"}
               value={searchState}
               onChangeText={setSearchState}
+              maxLength={200}
               placeholder="Search"
               placeholderTextColor={searchTint}
               className="h-full flex-1 py-0 text-[17px] leading-[22px] text-ink"
