@@ -204,6 +204,28 @@ test('skips a priority deadline, a month with only a year, and a date with no ye
 	assert.equal(deadline('Deadline: June 15.'), null);
 });
 
+test('reads close-date, closing-window and posting-expiry phrasings as the deadline', () => {
+	const deadline = (description: string, posted_at = '2026-10-29T00:00:00Z') =>
+		normalizeFreehire({ kind: 'internship', job: { ...jobs[0]!, description, posted_at } }).applicationDeadline?.toISOString() ?? null;
+	assert.equal(deadline('Application close date: 12/31/2026 Responsibilities will vary.'), '2026-12-31T23:59:59.999Z');
+	assert.equal(deadline('Anticipated Close Date: 01/20/2027 Pay Transparency'), '2027-01-20T23:59:59.999Z');
+	assert.equal(deadline('Closes: December 6, 2026 Job Description'), '2026-12-06T23:59:59.999Z');
+	assert.equal(deadline('Application window closes 11/7/26 This is a 10–12-week internship.'), '2026-11-07T23:59:59.999Z');
+	assert.equal(deadline('We anticipate the application window for this opening will close on: 01/22/2027'), '2027-01-22T23:59:59.999Z');
+	assert.equal(deadline('Applications for this position will close Friday, November 13th.'), '2026-11-13T23:59:59.999Z');
+	assert.equal(deadline('Job Posting End Date: November 24, 2026 at 11:59pm CST'), '2026-11-24T23:59:59.999Z');
+	assert.equal(deadline('Date Posted:November 01, 2026Posting Expiration Date:December 15, 2026Department:'), '2026-12-15T23:59:59.999Z');
+	assert.equal(deadline('This job posting is anticipated to expire on March 31, 2027.'), '2027-03-31T23:59:59.999Z');
+	for (const text of [
+		'Start Date: January 18, 2027 End Date: May 14, 2027',
+		'RTX anticipates the application window closing approximately 40 days from the date the notice was posted.',
+		'The application window is expected to close within 30 days of the posting date.',
+		'The posting stays up for at least 3 days with an anticipated close date of no earlier than 3 days after posting.',
+		'If your certification is set to expire between June 7th and August 1st 2027, renew it first.',
+		'Our 8-week summer internships begin June 7th and end July 30th.',
+	]) assert.equal(deadline(text), null, text);
+});
+
 test('re-check closes a job Freehire dropped, closed or has not seen for 14 days, and reads a deadline from its HTML', () => {
 	const now = new Date('2026-12-02T00:00:00Z');
 	const job = (fields: FreehireJob): FreehireJob => ({
