@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import { env } from './config/env';
 import { clerkMiddleware } from '@clerk/express';
@@ -15,6 +16,7 @@ import { clerkWebhookRouter } from './webhooks/clerk/clerk.routes';
 export const app = express();
 
 app.disable('x-powered-by');
+app.use(compression());
 // Handle browser preflight before authentication, including Authorization headers.
 app.use(cors({ origin: env.webOrigins }));
 app.get('/', (_req, res) => res.json({ service: 'opportunity-radar-api', status: 'ok' }));
