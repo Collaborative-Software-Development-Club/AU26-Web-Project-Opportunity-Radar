@@ -170,7 +170,11 @@ function getLocationLabel(opportunity: OpportunityView) {
 }
 
 export function getMeta(opportunity: OpportunityView) {
-  if (opportunity.applicationDeadline)
-    return deadlineFormat.format(new Date(opportunity.applicationDeadline));
-  return getLocationLabel(opportunity) || "Location TBA";
+  if (!opportunity.applicationDeadline) return getLocationLabel(opportunity) || "Location TBA";
+  const date = deadlineFormat.format(new Date(opportunity.applicationDeadline));
+  return deadlinePassed(opportunity) ? `Deadline passed (${date})` : date;
+}
+
+export function deadlinePassed({ applicationDeadline }: OpportunityView) {
+  return !!applicationDeadline && new Date(applicationDeadline).getTime() < Date.now();
 }

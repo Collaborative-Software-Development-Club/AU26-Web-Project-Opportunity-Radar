@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useApplied } from "@/features/applied/use-applied";
 import { ApiError } from "@/lib/api";
 import { useOpportunity } from "../hooks/use-opportunity";
-import { getOrganizationLabel } from "./opportunity-card";
+import { deadlinePassed, getOrganizationLabel } from "./opportunity-card";
 import { opportunityPageDetails } from "./opportunity-page-details";
 import { SaveButton } from "./save-button";
 
@@ -132,8 +132,4 @@ function getDeadlineLabel(opportunity: OpportunityView) {
   if (!opportunity.applicationDeadline) return "No deadline listed";
   const label = dateFormat.format(new Date(opportunity.applicationDeadline));
   return deadlinePassed(opportunity) ? `Deadline passed (${label})` : `Apply by ${label}`;
-}
-
-function deadlinePassed({ applicationDeadline }: OpportunityView) {
-  return !!applicationDeadline && new Date(applicationDeadline).getTime() < Date.now();
 }

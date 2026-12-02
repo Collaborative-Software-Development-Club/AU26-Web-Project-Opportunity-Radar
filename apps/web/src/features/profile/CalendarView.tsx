@@ -2,7 +2,9 @@
 import { OpportunityView } from "@radar/contracts"
 import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent } from "@/components/ui/card"
+import { deadlinePassed } from "@/features/opportunities/components/opportunity-card"
 import { useOpportunityPopouts } from "@/features/opportunities/hooks/use-opportunity-popouts"
+import { cn } from "@/lib/utils"
 
 
 export function CalendarView({
@@ -48,7 +50,7 @@ export function CalendarView({
                           key={opportunity.id}
                           type="button"
                           onClick={() => open(opportunity.id, opportunity.title)}
-                          className="cursor-pointer text-left truncate text-[10px] text-wrap text-primary rounded-lg border bg-olive-300 p-1 underline-offset-2 hover:underline text-gray-700"
+                          className={cn("cursor-pointer text-left truncate text-[10px] text-wrap text-primary rounded-lg border bg-olive-300 p-1 underline-offset-2 hover:underline text-gray-700", deadlinePassed(opportunity) && "line-through opacity-60")}
                         >
                           {opportunity.title}
                         </button>
