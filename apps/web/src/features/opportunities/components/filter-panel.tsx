@@ -16,8 +16,8 @@ import { WORK_MODE_LABELS } from "../work-mode-labels";
 type Option = { label: string; value: string };
 
 const TRIGGER_CLASS =
-  "rounded-[6px] border-[#dedad2] bg-white font-[family-name:Lora,Georgia,serif] font-medium text-[#111827] hover:bg-[#F5F2EC] data-popup-open:bg-[#F5F2EC]";
-const CONTENT_CLASS = "rounded-[6px] font-[family-name:Lora,Georgia,serif] ring-[#dedad2]";
+  "rounded-[6px] border-[#dedad2] bg-white font-serif font-medium text-[#111827] hover:bg-[#F5F2EC] data-popup-open:bg-[#F5F2EC]";
+const CONTENT_CLASS = "rounded-[6px] font-serif ring-[#dedad2]";
 const ITEM_CLASS = "focus:bg-[#F5F2EC] focus:text-[#111827]";
 
 export function FilterPanel({
