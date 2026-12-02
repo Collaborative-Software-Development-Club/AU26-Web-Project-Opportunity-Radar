@@ -91,25 +91,30 @@ export function AppliedOpportunities({
 
   return (
     <>
-      <FilterChips
-        label="Filter applications by category"
-        options={[ALL, ...categories]}
-        active={activeCategory}
-        onChange={setCategory}
-      />
-      <FilterChips
-        label="Filter applications by status"
-        options={[ALL, ...statuses]}
-        active={activeStatus}
-        onChange={setStatus}
-      />
-      <Input
-        type="search"
-        aria-label="Search applications"
-        placeholder="Search by title or organization"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <div className="my-3 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-2 [&_button]:my-1!">
+        <span className="font-[family-name:Lora,Georgia,serif] text-sm text-[#817F78]">Category</span>
+        <FilterChips
+          label="Filter applications by category"
+          options={[ALL, ...categories]}
+          active={activeCategory}
+          onChange={setCategory}
+        />
+        <span className="font-[family-name:Lora,Georgia,serif] text-sm text-[#817F78]">Status</span>
+        <FilterChips
+          label="Filter applications by status"
+          options={[ALL, ...statuses]}
+          active={activeStatus}
+          onChange={setStatus}
+        />
+        <Input
+          className="col-span-2"
+          type="search"
+          aria-label="Search applications"
+          placeholder="Search by title or organization"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
       {shown.length === 0 && <p role="status">No applications match.</p>}
       {shown.map(({ opportunity, appliedAt, status, statusChangedAt }) => {
         const options = statusOptions(opportunity, status).map((value) => ({
