@@ -1,3 +1,29 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :root {
+    --color-canvas: #f5f2ec;
+    --color-surface: #ffffff;
+    --color-subtle: #ebeae5;
+    --color-line: #dedcd5;
+    --color-ink: #182a27;
+    --color-muted: #66736d;
+    --color-accent: #137b77;
+    --color-lavender: #7958a8;
+    --color-amber: #a85e19;
+  }
+
+  .dark:root {
+    --color-canvas: #151c1b;
+    --color-surface: #202a28;
+    --color-subtle: #293532;
+    --color-line: #394844;
+    --color-ink: #edf5f2;
+    --color-muted: #b0c0ba;
+    --color-accent: #81d5c6;
+    --color-lavender: #c6a9f2;
+    --color-amber: #f3b476;
+  }
+}

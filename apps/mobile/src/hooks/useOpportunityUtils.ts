@@ -1,6 +1,11 @@
 import { useApi } from "../lib/api";
 import { useEffect, useState } from "react";
-import type { OpportunityListResponse } from "@radar/contracts";
+import { useSavedOpportunities } from "../context/saved-context";
+import type {
+  OpportunityListResponse,
+  OpportunityView,
+} from "@radar/contracts";
+import type { SavedListResponse } from "@radar/contracts";
 
 type Api = ReturnType<typeof useApi>;
 type Jobs = {
@@ -32,19 +37,19 @@ export function useJobs(buttonState: string) {
       try {
         const [internships, research, volunteer, newGrad] = await Promise.all([
           api.opportunities.list(
-            { limit: 20, category: "internship" },
+            { limit: undefined, category: "internship" },
             { signal },
           ),
           api.opportunities.list(
-            { limit: 20, category: "research" },
+            { limit: undefined, category: "research" },
             { signal },
           ),
           api.opportunities.list(
-            { limit: 20, category: "volunteer" },
+            { limit: undefined, category: "volunteer" },
             { signal },
           ),
           api.opportunities.list(
-            { limit: 20, category: "new-grad" },
+            { limit: undefined, category: "new-grad" },
             { signal },
           ),
         ]);
@@ -84,7 +89,7 @@ export function useEvents(buttonState: string) {
       try {
         const [hackathon] = await Promise.all([
           api.opportunities.list(
-            { limit: 20, category: "hackathon" },
+            { limit: undefined, category: "hackathon" },
             { signal },
           ),
         ]);
@@ -123,13 +128,16 @@ export function useFinancials(buttonState: string) {
       setError(null);
       try {
         const [grant, fellowship, scholarship] = await Promise.all([
-          api.opportunities.list({ limit: 20, category: "grant" }, { signal }),
           api.opportunities.list(
-            { limit: 20, category: "fellowship" },
+            { limit: undefined, category: "grant" },
             { signal },
           ),
           api.opportunities.list(
-            { limit: 20, category: "scholarship" },
+            { limit: undefined, category: "fellowship" },
+            { signal },
+          ),
+          api.opportunities.list(
+            { limit: undefined, category: "scholarship" },
             { signal },
           ),
         ]);
@@ -152,4 +160,42 @@ export function useFinancials(buttonState: string) {
   }, [buttonState]);
 
   return { fiData, fiLoading, fiError };
+}
+
+export function useSavedOpps() {
+  const api = useApi();
+  const { savedOpportunities, savedIdsLoading } = useSavedOpportunities();
+  const [savedData, setSavedData] = useState<SavedListResponse | null>(null);
+  const [savedError, setSavedError] = useState<Error | null>(null);
+  const [savedLoading, setSavedLoading] = useState(true);
+  useEffect(() => {
+    if (savedIdsLoading) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      setSavedError(null);
+      setSavedLoading(true);
+      try {
+        const opportunities = await api.saved.list(
+          { limit: undefined, offset: undefined },
+          { signal },
+        );
+        if (!signal.aborted) {
+          setSavedData(opportunities);
+        }
+      } catch (err) {
+        if (!signal.aborted) {
+          setSavedError(err instanceof Error ? err : new Error(String(err)));
+        }
+      } finally {
+        if (!signal.aborted) {
+          setSavedLoading(false);
+        }
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [api, savedIdsLoading, savedOpportunities]);
+  return { savedData, savedError, savedLoading };
 }
