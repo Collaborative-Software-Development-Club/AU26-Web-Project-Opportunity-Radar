@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useApplied } from "@/features/applied/use-applied";
 import { ApiError } from "@/lib/api";
 import { useOpportunity } from "../hooks/use-opportunity";
 import { opportunityPageDetails } from "./opportunity-page-details";
@@ -65,6 +66,8 @@ function OpportunityPopoutDetails({
   onOpenFullPage: () => void;
 }) {
   const active = opportunity.status === "active";
+  const { isApplied, askIfApplied } = useApplied();
+  const askAfterVisit = () => askIfApplied({ id: opportunity.id, title: opportunity.title });
 
   return (
     <article className="flex flex-col gap-4 p-5">
@@ -86,6 +89,7 @@ function OpportunityPopoutDetails({
         <Badge variant={active ? "outline" : "destructive"}>
           {active ? "Active" : opportunity.status === "expired" ? "Expired" : "Closed"}
         </Badge>
+        {isApplied(opportunity.id) && <Badge>Applied</Badge>}
         {opportunity.categories.map((category) => (
           <Badge key={category.id} variant="secondary">
             {category.name}
@@ -98,7 +102,12 @@ function OpportunityPopoutDetails({
             variant="brand"
             nativeButton={false}
             render={
-              <a href={opportunity.applicationUrl} target="_blank" rel="noopener noreferrer" />
+              <a
+                href={opportunity.applicationUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={askAfterVisit}
+              />
             }
           >
             Apply
@@ -108,7 +117,14 @@ function OpportunityPopoutDetails({
         <Button
           variant="outline"
           nativeButton={false}
-          render={<a href={opportunity.sourceUrl} target="_blank" rel="noopener noreferrer" />}
+          render={
+            <a
+              href={opportunity.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={askAfterVisit}
+            />
+          }
         >
           View source
         </Button>

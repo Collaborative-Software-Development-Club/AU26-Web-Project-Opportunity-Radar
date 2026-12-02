@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Link } from 'react-router';
 import { SaveButton } from './save-button';
+import { useApplied } from '@/features/applied/use-applied';
 
 const DAY = 86_400_000;
 
@@ -72,6 +73,15 @@ const createActiveBadges = (data:OpportunityView) => {
 export function opportunityPageCard(data:OpportunityView) {
 
 if(data == null || data == undefined) return null;
+  return <OpportunityPageCardView data={data} />;
+}
+
+function OpportunityPageCardView({ data }: { data: OpportunityView }) {
+  const { isApplied, askIfApplied } = useApplied();
+  const visit = (url: string) => {
+    window.open(url, "_blank", "noopener,noreferrer");
+    askIfApplied({ id: data.id, title: data.title });
+  };
   return (
     <Card className="flex items-stretch gap-6 rounded-2xl border-2 shadow-none">
         <CardHeader>
@@ -84,15 +94,16 @@ if(data == null || data == undefined) return null;
                 {data.title}
             </CardTitle>
             <CardDescription className='grid grid-cols-1 w-1/3 gap-2'>
-                <Button className="button button-secondary" onClick={() =>{window.open(data.sourceUrl, "_blank", "noopener,noreferrer")}}>View Source</Button>
+                <Button className="button button-secondary" onClick={() => visit(data.sourceUrl)}>View Source</Button>
                 <span> Categories: {createCategoryBadges(data.categories)} </span>
             </CardDescription>
             <CardDescription>
               {formatDate(data)} 
             </CardDescription>
             <CardDescription className="flex gap-2 items-stretch">
-                    <Button hidden={!(data.status == "active")} className="button button-primary" onClick={() => window.open(data.applicationUrl, "_blank", "noopener,noreferrer")}>Apply</Button>
+                    <Button hidden={!(data.status == "active")} className="button button-primary" onClick={() => visit(data.applicationUrl)}>Apply</Button>
                     {createActiveBadges(data)}
+                    {isApplied(data.id) && <Badge>Applied</Badge>}
                     <SaveButton opportunity={data} />
             </CardDescription>
         </CardHeader>

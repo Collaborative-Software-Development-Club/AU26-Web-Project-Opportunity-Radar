@@ -9,6 +9,8 @@ import { SavedOpportunities, UpcomingDeadlines } from './SavedOpportunities'
 import { useState } from 'react'
 import { CalendarView } from './CalendarView'
 import { EditProfile } from './EditProfile'
+import { AppliedOpportunities } from './applied-opportunities'
+import { useApplied } from '@/features/applied/use-applied'
 
 export function ProfilePage() {
   return (
@@ -43,6 +45,8 @@ function ProfileContent() {
   // shortcut: tabs, sections and Upcoming use the newest 100 saves; add a category filter to /api/saved when users save more.
   const saved = useApiQuery('saved', (api, signal) => api.saved.list({ limit: 100 }, { signal }))
   const opportunities = saved.data?.data.map((item) => item.opportunity)
+  const { version: appliedVersion } = useApplied()
+  const applied = useApiQuery(`applied-${appliedVersion}`, (api, signal) => api.applied.list({ limit: 100 }, { signal }))
   const name = user ? `${user.firstName} ${user.lastName}`.trim() || user.email : ''
   const [isCalendarView, setIsCalendarView] = useState(false);
 
@@ -104,6 +108,11 @@ function ProfileContent() {
           : 
             <SavedOpportunities opportunities={opportunities} error={saved.error} retry={saved.retry} />
           }
+          </section>
+
+          <section className="saved-opportunities">
+            <h2>Applied</h2>
+            <AppliedOpportunities items={applied.data?.data} error={applied.error} retry={applied.retry} />
           </section>
 
         </div>
