@@ -220,6 +220,8 @@ test('loadOpportunities links a USAJOBS posting to its agency, place, field, edu
 		async replaceEducationLevels(id, levels) { calls.push(['education', id, levels]); },
 		async setCompensation(id, compensation) { calls.push(['pay', id, compensation.rawText]); },
 		async expireOverdue(sourceName) { calls.push(['expire', sourceName]); return 0; },
+		async listActiveExternalIds() { return []; },
+		async close() { return 0; },
 		async listDedupeRows() { return []; },
 		async applyDuplicateLinks() {},
 	};

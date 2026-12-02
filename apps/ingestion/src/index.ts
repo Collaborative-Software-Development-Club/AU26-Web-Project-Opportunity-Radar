@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { grantsGovKeywords, requireDatabaseUrl, usajobsCredentials } from './config/env';
 import { extractGrantsGov } from './pipeline/extract';
 import {
-	inUnitedStates, normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, normalizeUsajobs, type NormalizedOpportunity,
+	inUnitedStates, normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, normalizeDevpost, normalizeUsajobs, type NormalizedOpportunity,
 } from './pipeline/normalize';
 import { dedupeStoredRows, loadOpportunities, unlinkDuplicate } from './pipeline/persist';
 import { ATS_BOARDS, ATS_BOARDS_SOURCE_NAME, atsBoardPrefix, extractAtsBoards } from './sources/ats-boards';
@@ -10,13 +10,15 @@ import { extractFreehire, FREEHIRE_SOURCE_NAME } from './sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME } from './sources/grants-gov';
 import { Scholarships360Scraper } from './sources/static-scrapers';
 import { extractUsajobs, USAJOBS_SOURCE_NAME } from './sources/usajobs';
+import { DevpostScraper } from './sources/devpost-scraper';
 
 const USAGE = 'Usage: npm run ingest -w @radar/ingestion -- grants-gov [--keywords=health,education | --no-keyword] [--rows=100] [--max-results=10]\n'
 	+ '       npm run ingest -w @radar/ingestion -- scholarships360\n'
 	+ '       npm run ingest -w @radar/ingestion -- freehire [--posted-within-days=7] [--max-results=N per query]\n'
 	+ '       npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]\n'
 	+ '       npm run ingest -w @radar/ingestion -- usajobs [--max-results=N per hiring path]\n'
-	+ '       npm run ingest -w @radar/ingestion -- dedupe [--apply | --unlink=<opportunity id>]';
+	+ '       npm run ingest -w @radar/ingestion -- dedupe [--apply | --unlink=<opportunity id>]\n'
+	+ '       npm run ingest -w @radar/ingestion -- devpost';
 
 type GrantsGovOptions = { keywords?: string; rows: number; maxResults?: number; noKeyword: boolean };
 
@@ -24,6 +26,7 @@ type GrantsGovOptions = { keywords?: string; rows: number; maxResults?: number; 
 const JOBS: Record<string, (args: string[]) => Promise<void>> = {
 	[GRANTS_GOV_SOURCE_NAME]: runGrantsGov,
 	scholarships360: runScholarships360,
+	devpost: runDevpost,
 	[FREEHIRE_SOURCE_NAME]: runFreehire,
 	[ATS_BOARDS_SOURCE_NAME]: runAtsBoards,
 	[USAJOBS_SOURCE_NAME]: runUsajobs,
@@ -135,6 +138,13 @@ async function runScholarships360(args: string[]): Promise<void> {
 	if (args.length) throw new Error(USAGE);
 	const scraper = new Scholarships360Scraper();
 	await normalizeAndLoad(scraper.sourceName, await scraper.fetch(), record => normalizeScholarships360(record),
+		record => record.title);
+}
+
+async function runDevpost(args: string[]): Promise<void> {
+	if (args.length) throw new Error(USAGE);
+	const scraper = new DevpostScraper();
+	await normalizeAndLoad(scraper.sourceName, await scraper.fetch(), record => normalizeDevpost(record),
 		record => record.title);
 }
 async function runFreehire(args: string[]): Promise<void> {

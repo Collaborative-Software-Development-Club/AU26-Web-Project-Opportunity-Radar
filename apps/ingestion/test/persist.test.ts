@@ -11,9 +11,11 @@ import type { FreehireJob } from '../src/sources/freehire';
 import { readFileSync } from 'node:fs';
 
 // For stores whose test has no keyed rows.
-const noDedupe: Pick<OpportunityStore, 'listDedupeRows' | 'applyDuplicateLinks'> = {
+const noDedupe: Pick<OpportunityStore, 'listDedupeRows' | 'applyDuplicateLinks' | 'listActiveExternalIds' | 'close'> = {
   async listDedupeRows() { return []; },
   async applyDuplicateLinks() {},
+  async listActiveExternalIds() { return []; },
+  async close() { return 0; },
 };
 
 test('loadOpportunities is repeatable, preserves first-seen time, and isolates failures', async () => {
@@ -163,6 +165,10 @@ test('loadOpportunities writes the dedupe key from the stored organization name 
     async applyDuplicateLinks(changes) {
       for (const { id, duplicateOfId } of changes) rows.get(id)!.duplicateOfId = duplicateOfId;
     },
+    async replaceFields() {},
+    async replaceEducationLevels() {},
+    async listActiveExternalIds() { return []; },
+    async close() { return 0; },
   };
   const posting = (externalId: string, name: string, slug: string, board: keyof typeof BOARDS, title = 'Software Engineer Intern'): NormalizedOpportunity => ({
     ...normalizeGrantsGovOpportunity({ id: externalId, title }),

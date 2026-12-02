@@ -418,6 +418,8 @@ test('loadOpportunities links an ATS posting to its organization, locations, edu
 		async replaceEducationLevels(id, levels) { calls.push(['education', id, levels]); },
 		async setCompensation(id, compensation) { calls.push(['pay', id, compensation.rawText]); },
 		async expireOverdue(sourceName) { calls.push(['expire', sourceName]); return 0; },
+		async listActiveExternalIds() { return []; },
+		async close() { return 0; },
 		async listDedupeRows() { return []; },
 		async applyDuplicateLinks() {},
 	};
