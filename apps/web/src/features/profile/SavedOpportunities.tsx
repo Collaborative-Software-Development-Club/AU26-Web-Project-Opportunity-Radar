@@ -29,6 +29,34 @@ function groupByCategory(opportunities: OpportunityView[]): Group[] {
   return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
+export function FilterChips({
+  label,
+  options,
+  active,
+  onChange,
+}: {
+  label: string;
+  options: { slug: string; label: string }[];
+  active: string;
+  onChange: (slug: string) => void;
+}) {
+  return (
+    <div className="sorting-opportunities" role="group" aria-label={label}>
+      {options.map(({ slug, label }) => (
+        <button
+          key={slug}
+          type="button"
+          className={active === slug ? `${slug} active-filter` : slug}
+          aria-pressed={active === slug}
+          onClick={() => onChange(slug)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function SavedCard({ opportunity }: { opportunity: OpportunityView }) {
   return (
     <OpportunityCard
@@ -79,19 +107,12 @@ export function SavedOpportunities({
 
   return (
     <>
-      <div className="sorting-opportunities">
-        {[{ slug: "all", label: "All" }, ...groups].map(({ slug, label }) => (
-          <button
-            key={slug}
-            type="button"
-            className={active === slug ? `${slug} active-filter` : slug}
-            aria-pressed={active === slug}
-            onClick={() => setActiveCategory(slug)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <FilterChips
+        label="Filter saved opportunities by category"
+        options={[{ slug: "all", label: "All" }, ...groups]}
+        active={active}
+        onChange={setActiveCategory}
+      />
 
       {groups
         .filter((group) => active === "all" || group.slug === active)
