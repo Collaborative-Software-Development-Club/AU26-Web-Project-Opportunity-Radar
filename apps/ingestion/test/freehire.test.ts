@@ -226,6 +226,31 @@ test('reads close-date, closing-window and posting-expiry phrasings as the deadl
 	]) assert.equal(deadline(text), null, text);
 });
 
+test('reads through, until, due-by and deadline-for phrasings as the deadline', () => {
+	const deadline = (description: string, posted_at = '2026-10-29T00:00:00Z') =>
+		normalizeFreehire({ kind: 'internship', job: { ...jobs[0]!, description, posted_at } }).applicationDeadline?.toISOString() ?? null;
+	assert.equal(deadline('The application deadline for the Summer 2027 Internship program is December 18, 2026.'), '2026-12-18T23:59:59.999Z');
+	assert.equal(deadline('Please note that the deadline for applications is Sunday, January 31, 2027, at midnight PST.'), '2027-01-31T23:59:59.999Z');
+	assert.equal(deadline('Start Date: November 3, 2026 Deadline for applications: November 13, 2026 What we offer'), '2026-11-13T23:59:59.999Z');
+	assert.equal(deadline('Accepting applications through November 30, 2026'), '2026-11-30T23:59:59.999Z');
+	assert.equal(deadline('We are accepting applications for this role through December 10th.'), '2026-12-10T23:59:59.999Z');
+	assert.equal(deadline('This position is expected to stay open until 11/12/2026.'), '2026-11-12T23:59:59.999Z');
+	assert.equal(deadline('The current application will be open through November 8th.'), '2026-11-08T23:59:59.999Z');
+	assert.equal(deadline('Applications are due by November 30th. The first date of the internship will be Monday, January 4.'), '2026-11-30T23:59:59.999Z');
+	assert.equal(deadline('All applications are due no later than Friday, October 30, 2026, at 11:59 PM EST.'), '2026-10-30T23:59:59.999Z');
+	assert.equal(deadline('Please submit your application as soon as possible and no later than 11/11/2026 at 11:59 PM.'), '2026-11-11T23:59:59.999Z');
+	for (const text of [
+		'Deadline for Initial Review of Applicants on 12/9/2026, Open Until Filled',
+		'Applications for this job will be accepted at least until November 7, 2026.',
+		'This job posting will remain open until 2026-11-16 05:00 PM (UTC) and will be extended if necessary.',
+		'Candidates must be available to start no later than January 4, 2027.',
+		'Hold an active license or have submitted a licensure application by December 1, 2026, with license obtained no later than February 1, 2027.',
+		'Applicants will be informed of the selection decisions on or before Friday, February 26, 2027.',
+		'Students selected for interviews will be notified by email by December 31, 2026.',
+		'The position will remain open until filled. The internship runs from June 7 through August 13, 2027.',
+	]) assert.equal(deadline(text), null, text);
+});
+
 test('re-check closes a job Freehire dropped, closed or has not seen for 14 days, and reads a deadline from its HTML', () => {
 	const now = new Date('2026-12-02T00:00:00Z');
 	const job = (fields: FreehireJob): FreehireJob => ({
