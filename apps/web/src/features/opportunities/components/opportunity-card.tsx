@@ -133,7 +133,7 @@ const PERIOD_SUFFIX: Partial<Record<string, string>> = {
   year: "/yr",
 };
 
-function getCompensationLabel(compensation: CompensationView | null) {
+export function getCompensationLabel(compensation: CompensationView | null) {
   if (!compensation) return null;
   if (compensation.isPaid === false || compensation.compensationType === "unpaid")
     return "Unpaid";
