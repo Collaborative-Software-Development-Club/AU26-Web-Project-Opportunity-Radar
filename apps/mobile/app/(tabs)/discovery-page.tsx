@@ -67,6 +67,13 @@ const Discovery = () => {
 
   const isJobsTab = buttonState === "Job/Work";
 
+  const selectTab = (tab: string) => {
+    if (tab !== buttonState) {
+      setFilters((previous) => ({ ...previous, categories: {} }));
+    }
+    setButtonState(tab);
+  };
+
   const opportunities = isJobsTab
     ? [
         ...(jData?.internships.data ?? []),
@@ -207,7 +214,7 @@ const Discovery = () => {
                 icon={item.icon}
                 index={index}
                 buttonState={buttonState}
-                setButtonState={setButtonState}
+                setButtonState={selectTab}
                 key={index}
               />
             ))}
