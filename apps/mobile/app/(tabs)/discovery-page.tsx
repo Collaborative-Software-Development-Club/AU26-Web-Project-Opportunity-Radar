@@ -29,6 +29,8 @@ import { OpportunityView } from "@radar/contracts";
 import JobDisplay from "../../src/components/job-display";
 import EventDisplay from "../../src/components/event-display";
 import FinancialDisplay from "../../src/components/financial-display";
+import { useAppAppearance } from "../../src/context/appearance-context";
+
 const pillItems = [
   { cat: "Job/Work", icon: "briefcase-outline" },
   { cat: "Events", icon: "calendar-outline" },
@@ -36,6 +38,8 @@ const pillItems = [
 ] as const;
 
 const Discovery = () => {
+  const { dark } = useAppAppearance();
+  const searchTint = dark ? "#b0c0ba" : "#85857d";
   const insets = useSafeAreaInsets();
   const [buttonState, setButtonState] = useState("Job/Work");
   const [searchState, setSearchState] = useState("");
@@ -125,10 +129,10 @@ const Discovery = () => {
   return (
     <>
       <SafeAreaView
-        className="flex-1 bg-[#f5f2ec]"
+        className="flex-1 bg-canvas"
         edges={["top", "left", "right"]}
       >
-        <View className="bg-[#f5f2ec] px-[10px] pb-[6px] pt-[10px]">
+        <View className="bg-canvas px-[10px] pb-[6px] pt-[10px]">
           <Modal
             visible={filterState}
             transparent
@@ -163,23 +167,24 @@ const Discovery = () => {
           )}
 
           <Text
-            className={`mb-[6px] text-[24px] leading-[30px] text-[#17201f] ${fontsLoaded ? "font-lora-bold" : "font-serif font-bold"}`}
+            className={`mb-[6px] text-[24px] leading-[30px] text-ink ${fontsLoaded ? "font-lora-bold" : "font-serif font-bold"}`}
           >
             Find Opportunities
           </Text>
-          <View className="h-9 flex-row items-center gap-2 rounded-[5px] border border-[#dedcd5] bg-white px-[10px]">
-            <Ionicons name={"search"} size={22} color="#85857d" />
+          <View className="h-9 flex-row items-center gap-2 rounded-[5px] border border-line bg-surface px-[10px]">
+            <Ionicons name={"search"} size={22} color={searchTint} />
             <TextInput
+              keyboardAppearance={dark ? "dark" : "light"}
               value={searchState}
               onChangeText={setSearchState}
               placeholder="Search"
-              placeholderTextColor="#85857d"
-              className="h-full flex-1 py-0 text-[17px] leading-[22px] text-[#17201f]"
+              placeholderTextColor={searchTint}
+              className="h-full flex-1 py-0 text-[17px] leading-[22px] text-ink"
             />
-            <Ionicons name="mic-outline" size={21} color="#85857d" />
+            <Ionicons name="mic-outline" size={21} color={searchTint} />
           </View>
         </View>
-        <View className="h-[50px] flex-row items-center justify-center gap-[3px] border border-[#c8c7c1] bg-[#ebeae5] px-[5px]">
+        <View className="h-[50px] flex-row items-center justify-center gap-[3px] border border-line bg-subtle px-[5px]">
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -187,7 +192,7 @@ const Discovery = () => {
             contentContainerStyle={{ alignItems: "center", gap: 6 }}
           >
             <Pressable
-              className="h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#cac4d0] bg-[#17201f]"
+              className="h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-[#17201f]"
               disabled={buttonState ? false : true}
               onPress={() => setFilterState(!filterState)}
             >
@@ -205,10 +210,10 @@ const Discovery = () => {
             ))}
           </ScrollView>
         </View>
-        <View className="flex-1 bg-[#f5f2ec] h-full">
+        <View className="flex-1 bg-canvas h-full">
           <FlatList
             ListHeaderComponent={
-              <Text className="h-5 text-[14px] font-medium leading-5 tracking-[0.1px] text-black">
+              <Text className="h-5 text-[14px] font-medium leading-5 tracking-[0.1px] text-ink">
                 Results
               </Text>
             }
@@ -235,7 +240,7 @@ const Discovery = () => {
             }
             keyExtractor={(item) => item.id.toString()}
             ListEmptyComponent={
-              <View className="mt-6 items-center rounded-2xl border border-[#dedcd5] bg-white px-6 py-10">
+              <View className="mt-6 items-center rounded-2xl border border-line bg-surface px-6 py-10">
                 <View
                   className="mb-5 h-16 w-16 items-center justify-center rounded-full"
                   style={{
@@ -260,7 +265,7 @@ const Discovery = () => {
                   />
                 </View>
                 <Text
-                  className={`text-center text-[20px] leading-7 text-[#182a27] ${fontsLoaded ? "font-lora-bold" : "font-serif font-bold"}`}
+                  className={`text-center text-[20px] leading-7 text-ink ${fontsLoaded ? "font-lora-bold" : "font-serif font-bold"}`}
                 >
                   {loading
                     ? "Loading opportunities…"
@@ -270,7 +275,7 @@ const Discovery = () => {
                         ? "No opportunities found"
                         : "Find your next opportunity"}
                 </Text>
-                <Text className="mt-3 max-w-[280px] text-center text-[14px] leading-[22px] text-[#66736d]">
+                <Text className="mt-3 max-w-[280px] text-center text-[14px] leading-[22px] text-muted">
                   {loading
                     ? "Fetching the latest results."
                     : error

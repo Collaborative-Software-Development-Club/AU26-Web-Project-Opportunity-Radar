@@ -49,11 +49,11 @@ function FilterModal({ buttonState, filters, setFilters }: filterProps) {
   const index =
     buttonState === "Job/Work" ? 0 : buttonState === "Scholarships" ? 1 : 2;
   return (
-    <View className="overflow-hidden rounded-2xl border border-[#dedcd5] bg-white">
-      <View className="border-b border-[#dedcd5] bg-[#f5f2ec] px-5 py-4">
+    <View className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <View className="border-b border-line bg-canvas px-5 py-4">
         <Text
           accessibilityRole="header"
-          className="text-xl font-bold text-[#17201f]"
+          className="text-xl font-bold text-ink"
         >
           Filters
         </Text>
@@ -63,11 +63,11 @@ function FilterModal({ buttonState, filters, setFilters }: filterProps) {
           ([group, options], groupIndex) => (
             <View
               key={group}
-              className={`px-5 py-3 ${groupIndex > 0 ? "border-t border-[#dedcd5]" : ""}`}
+              className={`px-5 py-3 ${groupIndex > 0 ? "border-t border-line" : ""}`}
             >
               <Text
                 accessibilityRole="header"
-                className="mb-1 text-base font-semibold text-[#17201f]"
+                className="mb-1 text-base font-semibold text-ink"
               >
                 {groupLabels[group] ?? group}
               </Text>
@@ -76,7 +76,7 @@ function FilterModal({ buttonState, filters, setFilters }: filterProps) {
                   key={option}
                   className="min-h-[44px] flex-row items-center justify-between gap-4 py-2"
                 >
-                  <Text className="flex-1 text-base text-[#17201f]">
+                  <Text className="flex-1 text-base text-ink">
                     {option}
                   </Text>
                   <Checkbox
@@ -100,15 +100,15 @@ function FilterModal({ buttonState, filters, setFilters }: filterProps) {
             </View>
           ),
         )}
-        <View className={`px-5 border-t border-[#dedcd5]`}></View>
+        <View className={`px-5 border-t border-line`}></View>
         {Object.entries(globalCats).map(([group, options], groupIndex) => (
           <View
             key={group}
-            className={`px-5 py-3 ${groupIndex > 0 ? "border-t border-[#dedcd5]" : ""}`}
+            className={`px-5 py-3 ${groupIndex > 0 ? "border-t border-line" : ""}`}
           >
             <Text
               accessibilityRole="header"
-              className="mb-1 text-base font-semibold text-[#17201f]"
+              className="mb-1 text-base font-semibold text-ink"
             >
               {groupLabels[group] ?? group}
             </Text>
@@ -117,7 +117,7 @@ function FilterModal({ buttonState, filters, setFilters }: filterProps) {
                 key={option}
                 className="min-h-[44px] flex-row items-center justify-between gap-4 py-2"
               >
-                <Text className="flex-1 text-base text-[#17201f]">
+                <Text className="flex-1 text-base text-ink">
                   {option}
                 </Text>
                 <Checkbox

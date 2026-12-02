@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { buttonColors, categoryColors } from "../../assets/colors";
-import { useState } from "react";
+import { useAppAppearance } from "../context/appearance-context";
+import { useOpportunityBookmark } from "../context/saved-context";
 
 export type OpportunityDisplayProps = {
   opportunity: OpportunityView;
@@ -43,6 +44,8 @@ const displayStyles = {
   },
 } as const;
 
+const darkAccents = { job: "#81d5c6", event: "#c6a9f2", financial: "#f3b476" };
+
 export default function JobDisplay(props: OpportunityDisplayProps) {
   return <OpportunityDisplay {...props} kind="job" />;
 }
@@ -52,9 +55,11 @@ export function OpportunityDisplay({
   onClose,
   kind,
 }: OpportunityDisplayProps & { kind: keyof typeof displayStyles }) {
+  const { dark } = useAppAppearance();
   const appearance = displayStyles[kind];
+  const accent = dark ? darkAccents[kind] : appearance.accent;
   const isJob = kind === "job";
-  const [saved, onToggleSaved] = useState(false);
+  const { saved, disabled, toggle } = useOpportunityBookmark(opportunity.id);
   const insets = useSafeAreaInsets();
   const { organization, compensation } = opportunity;
   const location = opportunity.locations[0];
@@ -125,7 +130,7 @@ export function OpportunityDisplay({
         />
         <View
           accessibilityViewIsModal
-          className="max-h-full overflow-hidden rounded-t-[20px] bg-[#f5f2ec]"
+          className="max-h-full overflow-hidden rounded-t-[20px] bg-canvas"
         >
           <Pressable
             accessibilityRole="button"
@@ -133,11 +138,11 @@ export function OpportunityDisplay({
             className="items-center pb-2 pt-3"
             onPress={onClose}
           >
-            <View className="h-1 w-10 rounded-full bg-[#c8c7c1]" />
+            <View className="h-1 w-10 rounded-full bg-line" />
           </Pressable>
 
           <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom }}>
-            <View className="gap-3 border-b border-[#dedcd5] px-5 pb-4 pt-2">
+            <View className="gap-3 border-b border-line px-5 pb-4 pt-2">
               {headerLabel && (
                 <View className="flex-row items-center gap-3">
                   <View
@@ -158,7 +163,7 @@ export function OpportunityDisplay({
                       />
                     )}
                   </View>
-                  <Text className="flex-1 text-[13px] font-semibold text-[#17201f]">
+                  <Text className="flex-1 text-[13px] font-semibold text-ink">
                     {headerLabel}
                   </Text>
                 </View>
@@ -166,7 +171,7 @@ export function OpportunityDisplay({
 
               <Text
                 accessibilityRole="header"
-                className="font-lora-bold text-[22px] leading-7 text-[#182a27]"
+                className="font-lora-bold text-[22px] leading-7 text-ink"
               >
                 {opportunity.title}
               </Text>
@@ -198,8 +203,8 @@ export function OpportunityDisplay({
                       key={icon}
                       className="max-w-full flex-row items-center gap-1"
                     >
-                      <Ionicons name={icon} size={14} color="#66736d" />
-                      <Text className="shrink text-[12px] text-[#66736d]">
+                      <Ionicons name={icon} size={14} color={dark ? "#b0c0ba" : "#66736d"} />
+                      <Text className="shrink text-[12px] text-muted">
                         {label}
                       </Text>
                     </View>
@@ -209,14 +214,14 @@ export function OpportunityDisplay({
             </View>
 
             {description && (
-              <View className="gap-2 border-b border-[#dedcd5] px-5 py-4">
+              <View className="gap-2 border-b border-line px-5 py-4">
                 <Text
                   accessibilityRole="header"
-                  className="font-lora-bold text-[14px] text-[#17201f]"
+                  className="font-lora-bold text-[14px] text-ink"
                 >
                   About this opportunity
                 </Text>
-                <Text className="text-[13px] leading-5 text-[#344440]">
+                <Text className="text-[13px] leading-5 text-ink">
                   {description}
                 </Text>
               </View>
@@ -236,18 +241,19 @@ export function OpportunityDisplay({
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ selected: saved }}
-                className="min-h-[44px] flex-row items-center justify-center gap-2 rounded-full border border-[#dedcd5] bg-white px-4 active:opacity-70"
-                onPress={() => onToggleSaved(!saved)}
+                accessibilityState={{ selected: saved, disabled }}
+                disabled={disabled}
+                className="min-h-[44px] flex-row items-center justify-center gap-2 rounded-full border border-line bg-surface px-4 active:opacity-70"
+                onPress={toggle}
               >
                 <Ionicons
                   name={saved ? "bookmark" : "bookmark-outline"}
                   size={16}
-                  color={appearance.accent}
+                  color={accent}
                 />
                 <Text
                   className="text-[14px] font-semibold"
-                  style={{ color: appearance.accent }}
+                  style={{ color: accent }}
                 >
                   {saved ? "Saved for Later" : "Save for Later"}
                 </Text>

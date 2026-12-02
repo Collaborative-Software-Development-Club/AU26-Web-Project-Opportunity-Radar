@@ -1,6 +1,11 @@
 import { useApi } from "../lib/api";
 import { useEffect, useState } from "react";
-import type { OpportunityListResponse } from "@radar/contracts";
+import { useSavedOpportunities } from "../context/saved-context";
+import type {
+  OpportunityListResponse,
+  OpportunityView,
+} from "@radar/contracts";
+import type { SavedListResponse } from "@radar/contracts";
 
 type Api = ReturnType<typeof useApi>;
 type Jobs = {
@@ -123,7 +128,10 @@ export function useFinancials(buttonState: string) {
       setError(null);
       try {
         const [grant, fellowship, scholarship] = await Promise.all([
-          api.opportunities.list({ limit: 20, category: "grant" }, { signal }),
+          api.opportunities.list(
+            { limit: undefined, category: "grant" },
+            { signal },
+          ),
           api.opportunities.list(
             { limit: undefined, category: "fellowship" },
             { signal },
@@ -154,11 +162,40 @@ export function useFinancials(buttonState: string) {
   return { fiData, fiLoading, fiError };
 }
 
-export function loadSavedOpps() {
+export function useSavedOpps() {
   const api = useApi();
-  const [savedData, setSavedData] = useState<OpportunityListResponse | null>(
-    null,
-  );
+  const { savedOpportunities, savedIdsLoading } = useSavedOpportunities();
+  const [savedData, setSavedData] = useState<SavedListResponse | null>(null);
   const [savedError, setSavedError] = useState<Error | null>(null);
-  const [savedLoading, setSavedLoading] = useState(false);
+  const [savedLoading, setSavedLoading] = useState(true);
+  useEffect(() => {
+    if (savedIdsLoading) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      setSavedError(null);
+      setSavedLoading(true);
+      try {
+        const opportunities = await api.saved.list(
+          { limit: undefined, offset: undefined },
+          { signal },
+        );
+        if (!signal.aborted) {
+          setSavedData(opportunities);
+        }
+      } catch (err) {
+        if (!signal.aborted) {
+          setSavedError(err instanceof Error ? err : new Error(String(err)));
+        }
+      } finally {
+        if (!signal.aborted) {
+          setSavedLoading(false);
+        }
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [api, savedIdsLoading, savedOpportunities]);
+  return { savedData, savedError, savedLoading };
 }
