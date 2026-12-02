@@ -278,17 +278,19 @@ function freehireLocations(job: FreehireRecord['job']): NormalizedLocation[] {
 // Numeric dates are read month first, as US postings write them.
 const MONTH_NAME = String.raw`(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?`;
 const DEADLINE = new RegExp(
-	String.raw`(?:closing date|deadline to apply|deadline\b|applications?\s+(?:will\s+)?(?:close|closes|closing|are due|due)|apply\s+(?:by|before|no later than)|accepted\s+(?:through|until)|posting closes|(?:anticipated|expected|scheduled)\s+to\s+close|submit\b[^.\n]{0,80}?\b(?:by|until))`
+	String.raw`(?<!priority\s(?:application\s)?)(?:closing date|deadline to apply|deadline\b|applications?\s+(?:will\s+)?(?:close|closes|closing|are due|due)|apply\s+(?:by|before|no later than)|accepted\s+(?:through|until)|posting closes|(?:anticipated|expected|scheduled)\s+to\s+close|submit\b[^.\n]{0,80}?\b(?:by|until))`
 	+ String.raw`\W*(?:(?:is|on)\s+)?\W*(?:[a-z]+day,?\s+)?`
-	+ String.raw`(?:(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])|${MONTH_NAME}\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?|(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?${MONTH_NAME}(?:,?\s+(\d{4}))?)`,
+	+ String.raw`(?:(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])|${MONTH_NAME}\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4}))?|(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?${MONTH_NAME}(?:,?\s+(\d{4}))?)`,
 	'gi');
 
-// The first stated deadline that falls on or after the posting date and at most 12 months after it. A date with no year
-// takes the first year that puts it on or after the posting date. Like the other sources, the deadline is the end of that UTC day.
+// The first stated deadline that falls on or after the posting date and at most 12 months after it, or 6 months for a date
+// with no year, which takes the first year that puts it on or after the posting date. A priority deadline is not the deadline.
 function deadlineIn(text: string, postedAt: Date | null): Date | null {
 	if (!postedAt) return null;
 	const latest = new Date(postedAt);
 	latest.setUTCFullYear(latest.getUTCFullYear() + 1);
+	const soon = new Date(postedAt);
+	soon.setUTCMonth(soon.getUTCMonth() + 6);
 	const monthIndex = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase());
 	for (const match of text.matchAll(DEADLINE)) {
 		const [month, day, year] = match[1] ? [Number(match[1]) - 1, match[2], match[3]]
@@ -296,7 +298,7 @@ function deadlineIn(text: string, postedAt: Date | null): Date | null {
 		const years = year ? [Number(year.length === 2 ? `20${year}` : year)] : [postedAt.getUTCFullYear(), postedAt.getUTCFullYear() + 1];
 		for (const candidate of years) {
 			const deadline = endOfUtcDay(candidate, month, Number(day));
-			if (deadline && deadline >= postedAt && deadline <= latest) return deadline;
+			if (deadline && deadline >= postedAt && deadline <= (year ? latest : soon)) return deadline;
 		}
 	}
 	return null;

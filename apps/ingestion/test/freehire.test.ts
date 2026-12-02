@@ -188,6 +188,22 @@ test('reads an application deadline only from a deadline phrase next to a date',
 	assert.equal(deadline('Closing date: 1/15/2027', null), null);
 });
 
+test('skips a priority deadline, a month with only a year, and a date with no year more than six months out', () => {
+	const deadline = (description: string, posted_at = '2026-11-23T00:00:00Z') =>
+		normalizeFreehire({ kind: 'internship', job: { ...jobs[0]!, description, posted_at } }).applicationDeadline?.toISOString() ?? null;
+	for (const text of [
+		'Priority Application Deadline: December 6, 2026 While there is a priority deadline, we review applications on a rolling basis.',
+		'Priority deadline: January 8, 2027.',
+		'Application deadline: January 2027.',
+		'The deadline is May 2027 for the fall cohort.',
+		'Deadline: November 15th. Applicants hear back within two weeks.',
+		'Apply before October 7 if you can.',
+	]) assert.equal(deadline(text), null, text);
+	assert.equal(deadline('Priority deadline: December 1, 2026. Final deadline: January 8, 2027.'), '2027-01-08T23:59:59.999Z');
+	assert.equal(deadline('Deadline: May 15.'), '2027-05-15T23:59:59.999Z');
+	assert.equal(deadline('Deadline: June 15.'), null);
+});
+
 test('re-check closes a job Freehire dropped, closed or has not seen for 14 days, and reads a deadline from its HTML', () => {
 	const now = new Date('2026-12-02T00:00:00Z');
 	const job = (fields: FreehireJob): FreehireJob => ({
