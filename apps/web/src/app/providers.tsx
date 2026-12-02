@@ -5,6 +5,14 @@ type ClerkProps = ComponentProps<typeof ClerkProvider>;
 
 const HOVER = { '&:hover': { backgroundColor: '#F5F2EC' } };
 
+const INPUT = {
+  boxShadow: '0 0 0 1px #6b7280',
+  '&[data-variant="default"], &[data-variant="default"]:hover': { boxShadow: '0 0 0 1px #6b7280' },
+  '&[data-variant="default"]:focus-within, &[data-variant="default"][data-focus-within="true"]': {
+    boxShadow: '0 0 0 1px #173b31, 0 0 0 4px rgba(23, 59, 49, 0.25)',
+  },
+};
+
 const appearance = {
   options: {
     logoImageUrl: '/favicon.svg',
@@ -28,6 +36,8 @@ const appearance = {
     modalBackdrop: { alignItems: 'safe center' },
     cardBox: { border: '1px solid #dedad2', boxShadow: '0 10px 40px rgba(0, 0, 0, 0.1)' },
     headerTitle: { fontFamily: 'Lora, Georgia, serif', fontSize: '1.5rem', color: '#173b31' },
+    formFieldInput: INPUT,
+    otpCodeFieldInput: INPUT,
     socialButtonsBlockButton: HOVER,
     userButtonPopoverCard: { border: '1px solid #dedad2' },
     userButtonPopoverActionButton: HOVER,
