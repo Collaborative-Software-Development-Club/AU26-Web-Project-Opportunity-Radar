@@ -25,5 +25,10 @@ export function createAppliedController(service: AppliedService, clerkUserIdOf: 
     res.status(204).end();
   };
 
-  return { list, listIds, add, remove };
+  const setStatus: RequestHandler = async (req, res) => {
+    await service.setStatus(clerkUserIdOf(req), parseOpportunityId(req.params.opportunityId), req.body.status);
+    res.status(204).end();
+  };
+
+  return { list, listIds, add, remove, setStatus };
 }
