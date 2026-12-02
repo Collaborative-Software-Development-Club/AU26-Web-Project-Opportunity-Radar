@@ -80,13 +80,11 @@ export function OpportunityPopoutWindow({
   useEffect(() => {
     if (!expanded) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      flipFrom.current = frame.current?.getBoundingClientRect() ?? null;
-      setMode(id, "open");
+      if (event.key === "Escape" && !event.defaultPrevented) close(id);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [expanded, id, setMode]);
+  }, [expanded, id, close]);
 
   const resize = (deltaX: number, deltaY: number) =>
     setSize({
@@ -146,7 +144,7 @@ export function OpportunityPopoutWindow({
           "fixed inset-0 z-10 bg-foreground/40 transition-opacity duration-200 motion-reduce:transition-none",
           !expanded && "pointer-events-none opacity-0",
         )}
-        onClick={() => changeMode("open")}
+        onClick={() => close(id)}
       />
       {resizeCursor && <div aria-hidden className={cn("fixed inset-0 z-20", resizeCursor)} />}
       <section
@@ -156,7 +154,7 @@ export function OpportunityPopoutWindow({
         aria-modal={expanded}
         className={cn(
           "flex flex-col",
-          expanded ? "fixed inset-4 z-10 mx-auto max-w-4xl md:inset-10" : "size-full min-w-0",
+          expanded ? "fixed inset-4 z-10 m-auto h-fit max-h-[calc(100%-2rem)] max-w-4xl md:inset-10 md:max-h-[calc(100%-5rem)]" : "size-full min-w-0",
         )}
       >
         {resizable && (
@@ -231,7 +229,7 @@ export function OpportunityPopoutWindow({
               </Button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto" inert={minimized}>
-              <OpportunityPopoutContent id={id} onOpenFullPage={() => close(id)} />
+              <OpportunityPopoutContent id={id} />
             </div>
           </div>
         </div>

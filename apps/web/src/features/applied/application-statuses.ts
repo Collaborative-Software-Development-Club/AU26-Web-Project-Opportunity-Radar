@@ -36,3 +36,18 @@ export function statusOptions(opportunity: OpportunityView, current: Application
 export function statusLabel(opportunity: OpportunityView, status: ApplicationStatus) {
   return status === "applied" && setsOf(opportunity).every((set) => set === EVENT) ? "Registered" : LABELS[status];
 }
+
+const PROGRESS = "bg-[#EEE8F7] text-[#7653A6]";
+const SUCCESS = "bg-[#E4F3F1] text-[#147A78]";
+
+export const STATUS_COLORS: Record<ApplicationStatus, string> = {
+  applied: "",
+  online_assessment: PROGRESS,
+  phone_screen: PROGRESS,
+  interview: PROGRESS,
+  offer: SUCCESS,
+  accepted: SUCCESS,
+  attended: SUCCESS,
+  awarded: SUCCESS,
+  rejected: "bg-[#F8E8EF] text-[#A34165]",
+};

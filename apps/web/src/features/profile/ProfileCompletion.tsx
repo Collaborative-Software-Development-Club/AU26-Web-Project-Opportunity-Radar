@@ -16,7 +16,7 @@ export function ProfileCompletion({ percentage }: { percentage: number }) {
                 <p className="blurb">
                     {percentage === 100
                         ? "Your profile is complete!"
-                        :"Complete your profile to unlock 100% completion"}
+                        :"Add the missing details in Edit Profile to reach 100%."}
                 </p>
             </section>
     )

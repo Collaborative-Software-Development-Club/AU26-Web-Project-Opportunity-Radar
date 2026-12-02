@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import { ATS_BOARDS_SOURCE_NAME, atsBoardPrefix, type AtsName, type AtsPosting, type AtsRecord } from '../sources/ats-boards';
-import { FREEHIRE_SOURCE_NAME, type FreehireRecord } from '../sources/freehire';
+import { FREEHIRE_SOURCE_NAME, type FreehireJob, type FreehireRecord } from '../sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME, type GrantsGovSearchHit } from '../sources/grants-gov';
 import type { RawOpportunity } from '../sources/types';
 import { USAJOBS_SOURCE_NAME, type UsajobsRecord } from '../sources/usajobs';
@@ -278,9 +278,9 @@ function freehireLocations(job: FreehireRecord['job']): NormalizedLocation[] {
 // Numeric dates are read month first, as US postings write them.
 const MONTH_NAME = String.raw`(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?`;
 const DEADLINE = new RegExp(
-	String.raw`(?:closing date|application deadline|deadline to apply|applications?\s+(?:will\s+)?(?:close|closes|are due|due)|apply\s+(?:by|before|no later than)|accepted\s+(?:through|until)|posting closes|submit\b[^.\n]{0,80}?\b(?:by|until))`
-	+ String.raw`\W*(?:(?:is|on)\s+)?\W*(?:[a-z]+day,?\s+)?`
-	+ String.raw`(?:(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])|${MONTH_NAME}\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?|(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?${MONTH_NAME}(?:,?\s+(\d{4}))?)`,
+	String.raw`(?<!priority\s(?:application\s)?)(?:clos(?:ing|e) date|\bcloses:|deadline to apply|deadline\s+for\s+[^.\n:]{1,60}?(?:\s+is|:)|deadline\b|applications?\s+(?:window\s+)?(?:for\s+(?:this|the)\s+\w+\s+)?(?:will\s+)?(?:close|closes|closing|are due|due)|apply\s+(?:by|before|no later than)|(?:accepted|accepting applications(?:\s+for\s+(?:this|the)\s+\w+)?|open)\s+(?:through|until)|posting (?:closes|end date|expiration date)|(?:anticipated|expected|scheduled)\s+to\s+(?:close|expire)|submit\b[^.\n]{0,80}?\b(?:by|until|no later than))`
+	+ String.raw`\W*(?:(?:is|on|by|no later than)\b\W*)?(?:[a-z]+day,?\s+)?`
+	+ String.raw`(?:(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])|${MONTH_NAME}\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4}))?|(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?${MONTH_NAME}(?:,?\s+(\d{4}))?)`,
 	'gi');
 
 // The first stated deadline that falls on or after the posting date and at most 12 months after it. A date with no year
@@ -289,6 +289,8 @@ function deadlineIn(text: string, postedAt: Date | null): Date | null {
 	if (!postedAt) return null;
 	const latest = new Date(postedAt);
 	latest.setUTCFullYear(latest.getUTCFullYear() + 1);
+	const soon = new Date(postedAt);
+	soon.setUTCMonth(soon.getUTCMonth() + 6);
 	const monthIndex = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase());
 	for (const match of text.matchAll(DEADLINE)) {
 		const [month, day, year] = match[1] ? [Number(match[1]) - 1, match[2], match[3]]
@@ -296,7 +298,7 @@ function deadlineIn(text: string, postedAt: Date | null): Date | null {
 		const years = year ? [Number(year.length === 2 ? `20${year}` : year)] : [postedAt.getUTCFullYear(), postedAt.getUTCFullYear() + 1];
 		for (const candidate of years) {
 			const deadline = endOfUtcDay(candidate, month, Number(day));
-			if (deadline && deadline >= postedAt && deadline <= latest) return deadline;
+			if (deadline && deadline >= postedAt && deadline <= (year ? latest : soon)) return deadline;
 		}
 	}
 	return null;
@@ -346,6 +348,23 @@ function organizationOf(rawName: unknown, rawSlug?: unknown): NormalizedOrganiza
 	return slug ? { name, slug: slug.slice(0, 255) } : null;
 }
 
+const freehirePostedAt = (job: FreehireJob): Date | null => {
+	const posted = typeof job.posted_at === 'string' ? new Date(job.posted_at) : null;
+	return posted && !Number.isNaN(posted.getTime()) ? posted : null;
+};
+
+const FREEHIRE_UNSEEN_DAYS = 14;
+
+export type FreehireCheck = { close: 'gone' | 'closed' | 'unseen' | null; deadline: Date | null };
+
+export function checkFreehireJob(job: FreehireJob | null, now: Date): FreehireCheck {
+	if (!job) return { close: 'gone', deadline: null };
+	if (job.closed_at) return { close: 'closed', deadline: null };
+	const seen = typeof job.last_seen_at === 'string' ? Date.parse(job.last_seen_at) : NaN;
+	if (now.getTime() - seen > FREEHIRE_UNSEEN_DAYS * 86_400_000) return { close: 'unseen', deadline: null };
+	return { close: null, deadline: deadlineIn(htmlToText(textOf(job.description)), freehirePostedAt(job)) };
+}
+
 export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOpportunity {
 	const publicSlug = textOf(job.public_slug);
 	const title = textOf(job.title);
@@ -355,8 +374,7 @@ export function normalizeFreehire({ kind, job }: FreehireRecord): NormalizedOppo
 	// The URL is rendered as a link for users, so only http(s) gets through.
 	if (!/^https?:$/.test(URL.parse(url)?.protocol ?? '')) throw new Error(`Freehire job ${publicSlug} has an invalid url.`);
 
-	const posted = typeof job.posted_at === 'string' ? new Date(job.posted_at) : null;
-	const postedAt = posted && !Number.isNaN(posted.getTime()) ? posted : null;
+	const postedAt = freehirePostedAt(job);
 	// The agent search returns the whole posting as plain text. Only a preview is stored; the education levels are matched on the full text.
 	const text = textOf(job.description);
 	const description = descriptionPreview(text);

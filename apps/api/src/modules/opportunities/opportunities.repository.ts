@@ -80,7 +80,7 @@ function organizationNameFilter(pattern: string): SQL {
     .where(and(eq(organizations.id, opportunities.organizationId), ilike(organizations.name, pattern))));
 }
 
-function unexpiredFilter(): SQL {
+export function unexpiredFilter(): SQL {
   const deadline = opportunities.applicationDeadline;
   return sql`(${deadline} is null or ${deadline} >= now())`;
 }

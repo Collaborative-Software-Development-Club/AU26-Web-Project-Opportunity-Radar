@@ -1,6 +1,7 @@
-import { asc, count, eq, ilike, sql } from 'drizzle-orm';
-import { db, organizations } from '@radar/database';
+import { and, asc, count, eq, ilike, isNull, sql } from 'drizzle-orm';
+import { db, opportunities as opportunitiesTable, organizations } from '@radar/database';
 import type { Organization } from '@radar/database/schema';
+import { unexpiredFilter } from '../opportunities/opportunities.repository';
 import { toView as toOpportunityView } from '../opportunities/opportunities.view';
 import type { OrganizationsRepository, OrganizationView } from './organizations.types';
 
@@ -33,6 +34,7 @@ export const organizationsRepository: OrganizationsRepository = {
       where: eq(organizations.id, id),
       with: {
         opportunities: {
+          where: and(isNull(opportunitiesTable.duplicateOfId), eq(opportunitiesTable.status, 'active'), unexpiredFilter()),
           orderBy: (opportunity, { asc, desc }) =>
             [sql`${opportunity.postedAt} desc nulls last`, desc(opportunity.createdAt), asc(opportunity.id)],
           with: {

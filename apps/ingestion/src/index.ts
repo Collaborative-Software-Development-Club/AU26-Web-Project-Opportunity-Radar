@@ -4,9 +4,9 @@ import { extractGrantsGov } from './pipeline/extract';
 import {
 	inUnitedStates, normalizeAtsPosting, normalizeFreehire, normalizeGrantsGovOpportunity, normalizeScholarships360, normalizeDevpost, normalizeUsajobs, type NormalizedOpportunity,
 } from './pipeline/normalize';
-import { dedupeStoredRows, loadOpportunities, unlinkDuplicate } from './pipeline/persist';
+import { dedupeStoredRows, loadOpportunities, recheckFreehire, unlinkDuplicate } from './pipeline/persist';
 import { ATS_BOARDS, ATS_BOARDS_SOURCE_NAME, atsBoardPrefix, extractAtsBoards } from './sources/ats-boards';
-import { extractFreehire, FREEHIRE_SOURCE_NAME } from './sources/freehire';
+import { extractFreehire, fetchFreehireJob, FREEHIRE_SOURCE_NAME } from './sources/freehire';
 import { GRANTS_GOV_SOURCE_NAME } from './sources/grants-gov';
 import { Scholarships360Scraper } from './sources/static-scrapers';
 import { extractUsajobs, USAJOBS_SOURCE_NAME } from './sources/usajobs';
@@ -15,6 +15,7 @@ import { DevpostScraper } from './sources/devpost-scraper';
 const USAGE = 'Usage: npm run ingest -w @radar/ingestion -- grants-gov [--keywords=health,education | --no-keyword] [--rows=100] [--max-results=10]\n'
 	+ '       npm run ingest -w @radar/ingestion -- scholarships360\n'
 	+ '       npm run ingest -w @radar/ingestion -- freehire [--posted-within-days=7] [--max-results=N per query]\n'
+	+ '       npm run ingest -w @radar/ingestion -- freehire-recheck [--apply]\n'
 	+ '       npm run ingest -w @radar/ingestion -- ats-boards [--ats=greenhouse|lever|ashby] [--board=<board token>] [--max-results=N]\n'
 	+ '       npm run ingest -w @radar/ingestion -- usajobs [--max-results=N per hiring path]\n'
 	+ '       npm run ingest -w @radar/ingestion -- dedupe [--apply | --unlink=<opportunity id>]\n'
@@ -28,6 +29,7 @@ const JOBS: Record<string, (args: string[]) => Promise<void>> = {
 	scholarships360: runScholarships360,
 	devpost: runDevpost,
 	[FREEHIRE_SOURCE_NAME]: runFreehire,
+	[`${FREEHIRE_SOURCE_NAME}-recheck`]: runFreehireRecheck,
 	[ATS_BOARDS_SOURCE_NAME]: runAtsBoards,
 	[USAJOBS_SOURCE_NAME]: runUsajobs,
 	dedupe: runDedupe,
@@ -169,6 +171,12 @@ async function runFreehire(args: string[]): Promise<void> {
 	});
 	await normalizeAndLoad(FREEHIRE_SOURCE_NAME, extraction.records, record => normalizeFreehire(record),
 		record => (typeof record.job.public_slug === 'string' ? record.job.public_slug : 'unknown'), extraction.skipped);
+}
+
+async function runFreehireRecheck(args: string[]): Promise<void> {
+	const [arg, ...rest] = args;
+	if (rest.length || (arg !== undefined && arg !== '--apply')) throw new Error(USAGE);
+	console.log(JSON.stringify(await recheckFreehire(slug => fetchFreehireJob(slug), arg === '--apply'), null, 2));
 }
 
 // Reads every board in the list, or only those of one ATS or with one token, and loads the roles in the United States.

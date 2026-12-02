@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useApplied } from "@/features/applied/use-applied";
 import { ApiError } from "@/lib/api";
 import { useOpportunity } from "../hooks/use-opportunity";
+import { deadlinePassed, getOrganizationLabel } from "./opportunity-card";
 import { opportunityPageDetails } from "./opportunity-page-details";
 import { SaveButton } from "./save-button";
 
@@ -17,17 +18,11 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export function OpportunityPopoutContent({
-  id,
-  onOpenFullPage,
-}: {
-  id: string;
-  onOpenFullPage: () => void;
-}) {
+export function OpportunityPopoutContent({ id }: { id: string }) {
   const { data, error, isLoading, retry } = useOpportunity(id);
 
   if (data)
-    return <OpportunityPopoutDetails opportunity={data} onOpenFullPage={onOpenFullPage} />;
+    return <OpportunityPopoutDetails opportunity={data} />;
 
   if (isLoading)
     return (
@@ -58,27 +53,25 @@ export function OpportunityPopoutContent({
   );
 }
 
-function OpportunityPopoutDetails({
-  opportunity,
-  onOpenFullPage,
-}: {
-  opportunity: OpportunityView;
-  onOpenFullPage: () => void;
-}) {
-  const active = opportunity.status === "active";
+function OpportunityPopoutDetails({ opportunity }: { opportunity: OpportunityView }) {
+  const active = opportunity.status === "active" && !deadlinePassed(opportunity);
   const { isApplied, askIfApplied } = useApplied();
   const askAfterVisit = () => askIfApplied({ id: opportunity.id, title: opportunity.title });
 
   return (
     <article className="flex flex-col gap-4 p-5">
       <div className="flex flex-col gap-1">
-        {opportunity.organization && (
+        {opportunity.organization ? (
           <Link
             to={`/organizations/${opportunity.organizationId}`}
             className="text-xs font-medium uppercase tracking-wide text-muted-foreground underline-offset-4 hover:underline"
           >
             {opportunity.organization.name}
           </Link>
+        ) : (
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {getOrganizationLabel(opportunity)}
+          </span>
         )}
         <h2 className="font-serif text-xl leading-snug font-semibold text-brand">
           {opportunity.title}
@@ -129,13 +122,6 @@ function OpportunityPopoutDetails({
           View source
         </Button>
         <SaveButton opportunity={opportunity} />
-        <Button
-          variant="link"
-          nativeButton={false}
-          render={<Link to={`/opportunities/${opportunity.id}`} onClick={onOpenFullPage} />}
-        >
-          Open full page
-        </Button>
       </div>
       {opportunityPageDetails(opportunity)}
     </article>
@@ -144,7 +130,6 @@ function OpportunityPopoutDetails({
 
 function getDeadlineLabel(opportunity: OpportunityView) {
   if (!opportunity.applicationDeadline) return "No deadline listed";
-  const deadline = new Date(opportunity.applicationDeadline);
-  const label = dateFormat.format(deadline);
-  return deadline.getTime() < Date.now() ? `Deadline passed (${label})` : `Apply by ${label}`;
+  const label = dateFormat.format(new Date(opportunity.applicationDeadline));
+  return deadlinePassed(opportunity) ? `Deadline passed (${label})` : `Apply by ${label}`;
 }

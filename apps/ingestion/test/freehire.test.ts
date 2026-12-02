@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { educationLevelsIn, normalizeFreehire } from '../src/pipeline/normalize';
+import { checkFreehireJob, educationLevelsIn, normalizeFreehire } from '../src/pipeline/normalize';
 import { extractFreehire, FREEHIRE_QUERIES, type FreehireJob } from '../src/sources/freehire';
 import { resetPoliteFetchState } from '../src/sources/politeFetch';
 
@@ -167,6 +167,10 @@ test('reads an application deadline only from a deadline phrase next to a date',
 	// No year: the first such date on or after the posting date.
 	assert.equal(deadline('Apply by January 15.'), '2027-01-15T23:59:59.999Z');
 	assert.equal(deadline('Apply by Friday, December 4'), '2026-12-04T23:59:59.999Z');
+	assert.equal(deadline('Deadline: Monday, January 4 at 11:59 PM ET'), '2027-01-04T23:59:59.999Z');
+	assert.equal(deadline('The deadline is *December 31st, 2026.*'), '2026-12-31T23:59:59.999Z');
+	assert.equal(deadline('*Applications Closing:* December 11th. (Subject to change.)'), '2026-12-11T23:59:59.999Z');
+	assert.equal(deadline('This position is anticipated to close on Dec 3, 2026.'), '2026-12-03T23:59:59.999Z');
 	// Before the posting date, more than 12 months after it, or not a calendar date.
 	assert.equal(deadline('Application deadline: 11/01/2026'), null);
 	assert.equal(deadline('Application deadline: 12/15/2027'), null);
@@ -178,8 +182,89 @@ test('reads an application deadline only from a deadline phrase next to a date',
 		'This position was posted on 11/27/2026. The application deadline for this position is 45 days from the posting date.',
 		'Application Window Notice Nov 30 2026 12:00 AM: the window stays open until at least that date.',
 		'Applications will be accepted on an ongoing basis until the requisition is closed.',
+		'You will juggle multiple assignments and deadlines. The internship runs June 7 through August 13, 2027.',
+		'Thrives in a deadline-driven setting. Start date: January 4, 2027.',
 	]) assert.equal(deadline(text), null, text);
 	assert.equal(deadline('Closing date: 1/15/2027', null), null);
+});
+
+test('skips a priority deadline, a month with only a year, and a date with no year more than six months out', () => {
+	const deadline = (description: string, posted_at = '2026-11-23T00:00:00Z') =>
+		normalizeFreehire({ kind: 'internship', job: { ...jobs[0]!, description, posted_at } }).applicationDeadline?.toISOString() ?? null;
+	for (const text of [
+		'Priority Application Deadline: December 6, 2026 While there is a priority deadline, we review applications on a rolling basis.',
+		'Priority deadline: January 8, 2027.',
+		'Application deadline: January 2027.',
+		'The deadline is May 2027 for the fall cohort.',
+		'Deadline: November 15th. Applicants hear back within two weeks.',
+		'Apply before October 7 if you can.',
+	]) assert.equal(deadline(text), null, text);
+	assert.equal(deadline('Priority deadline: December 1, 2026. Final deadline: January 8, 2027.'), '2027-01-08T23:59:59.999Z');
+	assert.equal(deadline('Deadline: May 15.'), '2027-05-15T23:59:59.999Z');
+	assert.equal(deadline('Deadline: June 15.'), null);
+});
+
+test('reads close-date, closing-window and posting-expiry phrasings as the deadline', () => {
+	const deadline = (description: string, posted_at = '2026-10-29T00:00:00Z') =>
+		normalizeFreehire({ kind: 'internship', job: { ...jobs[0]!, description, posted_at } }).applicationDeadline?.toISOString() ?? null;
+	assert.equal(deadline('Application close date: 12/31/2026 Responsibilities will vary.'), '2026-12-31T23:59:59.999Z');
+	assert.equal(deadline('Anticipated Close Date: 01/20/2027 Pay Transparency'), '2027-01-20T23:59:59.999Z');
+	assert.equal(deadline('Closes: December 6, 2026 Job Description'), '2026-12-06T23:59:59.999Z');
+	assert.equal(deadline('Application window closes 11/7/26 This is a 10–12-week internship.'), '2026-11-07T23:59:59.999Z');
+	assert.equal(deadline('We anticipate the application window for this opening will close on: 01/22/2027'), '2027-01-22T23:59:59.999Z');
+	assert.equal(deadline('Applications for this position will close Friday, November 13th.'), '2026-11-13T23:59:59.999Z');
+	assert.equal(deadline('Job Posting End Date: November 24, 2026 at 11:59pm CST'), '2026-11-24T23:59:59.999Z');
+	assert.equal(deadline('Date Posted:November 01, 2026Posting Expiration Date:December 15, 2026Department:'), '2026-12-15T23:59:59.999Z');
+	assert.equal(deadline('This job posting is anticipated to expire on March 31, 2027.'), '2027-03-31T23:59:59.999Z');
+	for (const text of [
+		'Start Date: January 18, 2027 End Date: May 14, 2027',
+		'RTX anticipates the application window closing approximately 40 days from the date the notice was posted.',
+		'The application window is expected to close within 30 days of the posting date.',
+		'The posting stays up for at least 3 days with an anticipated close date of no earlier than 3 days after posting.',
+		'If your certification is set to expire between June 7th and August 1st 2027, renew it first.',
+		'Our 8-week summer internships begin June 7th and end July 30th.',
+	]) assert.equal(deadline(text), null, text);
+});
+
+test('reads through, until, due-by and deadline-for phrasings as the deadline', () => {
+	const deadline = (description: string, posted_at = '2026-10-29T00:00:00Z') =>
+		normalizeFreehire({ kind: 'internship', job: { ...jobs[0]!, description, posted_at } }).applicationDeadline?.toISOString() ?? null;
+	assert.equal(deadline('The application deadline for the Summer 2027 Internship program is December 18, 2026.'), '2026-12-18T23:59:59.999Z');
+	assert.equal(deadline('Please note that the deadline for applications is Sunday, January 31, 2027, at midnight PST.'), '2027-01-31T23:59:59.999Z');
+	assert.equal(deadline('Start Date: November 3, 2026 Deadline for applications: November 13, 2026 What we offer'), '2026-11-13T23:59:59.999Z');
+	assert.equal(deadline('Accepting applications through November 30, 2026'), '2026-11-30T23:59:59.999Z');
+	assert.equal(deadline('We are accepting applications for this role through December 10th.'), '2026-12-10T23:59:59.999Z');
+	assert.equal(deadline('This position is expected to stay open until 11/12/2026.'), '2026-11-12T23:59:59.999Z');
+	assert.equal(deadline('The current application will be open through November 8th.'), '2026-11-08T23:59:59.999Z');
+	assert.equal(deadline('Applications are due by November 30th. The first date of the internship will be Monday, January 4.'), '2026-11-30T23:59:59.999Z');
+	assert.equal(deadline('All applications are due no later than Friday, October 30, 2026, at 11:59 PM EST.'), '2026-10-30T23:59:59.999Z');
+	assert.equal(deadline('Please submit your application as soon as possible and no later than 11/11/2026 at 11:59 PM.'), '2026-11-11T23:59:59.999Z');
+	for (const text of [
+		'Deadline for Initial Review of Applicants on 12/9/2026, Open Until Filled',
+		'Applications for this job will be accepted at least until November 7, 2026.',
+		'This job posting will remain open until 2026-11-16 05:00 PM (UTC) and will be extended if necessary.',
+		'Candidates must be available to start no later than January 4, 2027.',
+		'Hold an active license or have submitted a licensure application by December 1, 2026, with license obtained no later than February 1, 2027.',
+		'Applicants will be informed of the selection decisions on or before Friday, February 26, 2027.',
+		'Students selected for interviews will be notified by email by December 31, 2026.',
+		'The position will remain open until filled. The internship runs from June 7 through August 13, 2027.',
+	]) assert.equal(deadline(text), null, text);
+});
+
+test('re-check closes a job Freehire dropped, closed or has not seen for 14 days, and reads a deadline from its HTML', () => {
+	const now = new Date('2026-12-02T00:00:00Z');
+	const job = (fields: FreehireJob): FreehireJob => ({
+		...jobs[0]!, closed_at: null, last_seen_at: '2026-11-30T00:00:00Z', posted_at: '2026-11-20T00:00:00Z', description: '<p>About the role</p>', ...fields,
+	});
+	assert.deepEqual(checkFreehireJob(null, now), { close: 'gone', deadline: null });
+	assert.equal(checkFreehireJob(job({ closed_at: '2026-11-25T16:26:16Z' }), now).close, 'closed');
+	assert.equal(checkFreehireJob(job({ last_seen_at: '2026-11-17T23:59:59Z' }), now).close, 'unseen');
+	assert.deepEqual(checkFreehireJob(job({ last_seen_at: '2026-11-18T00:00:00Z' }), now), { close: null, deadline: null });
+	assert.equal(checkFreehireJob(job({ last_seen_at: undefined }), now).close, null);
+	assert.equal(
+		checkFreehireJob(job({ description: '<p><b>Closing Date:</b> 1/15/2027</p>' }), now).deadline?.toISOString(),
+		'2027-01-15T23:59:59.999Z',
+	);
 });
 
 test('files new-grad hits under their own category and marks closed postings', () => {

@@ -98,10 +98,10 @@ function ProfileContent() {
           </section>
 
           <section className="saved-opportunities">
-          <div className='flex flex-row gap-8'>
+          <div className='flex flex-wrap items-baseline justify-between gap-x-8'>
             <h2>Saved Opportunities</h2>
-            <Button className='button button-secondary' onClick={() => setIsCalendarView((state) => !state)}>
-              {isCalendarView ? "Opportunity List" : "Calendar View"}
+            <Button className='button button-secondary mb-3' onClick={() => setIsCalendarView((state) => !state)}>
+              {isCalendarView ? "Show as list" : "Show as calendar"}
             </Button>
           </div>
           
