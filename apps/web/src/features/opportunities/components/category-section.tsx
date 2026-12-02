@@ -45,7 +45,7 @@ export function CategorySection({
               accentClass,
             )}
           >
-            <span>{total} found</span>
+            <span className="max-sm:hidden">{total} found</span>
             {total > 0 && (
               <Button
                 variant="link"
