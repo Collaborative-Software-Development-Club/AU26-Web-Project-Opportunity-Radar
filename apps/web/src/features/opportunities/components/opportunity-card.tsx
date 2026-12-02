@@ -40,7 +40,7 @@ export function OpportunityCard({
       onClick={openPopout}
     >
       <CardHeader>
-        <CardDescription className="text-xs font-medium uppercase tracking-wide">
+        <CardDescription className="min-w-0 truncate text-xs font-medium uppercase tracking-wide">
           {getOrganizationLabel(opportunity)}
         </CardDescription>
         <CardTitle className="font-serif text-lg leading-snug">
@@ -52,7 +52,7 @@ export function OpportunityCard({
           />
         </CardAction>
       </CardHeader>
-      <CardContent className="flex items-end justify-between gap-4">
+      <CardContent className="mt-auto flex items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col items-start gap-2">
           {tag && (
             <Badge
@@ -63,9 +63,9 @@ export function OpportunityCard({
               <span className="truncate">{tag}</span>
             </Badge>
           )}
-          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-            <MetaIcon className="size-3" aria-hidden />
-            {getMeta(opportunity)}
+          <span className="flex max-w-full items-center gap-1 text-xs text-muted-foreground">
+            <MetaIcon className="size-3 shrink-0" aria-hidden />
+            <span className="truncate">{getMeta(opportunity)}</span>
           </span>
         </div>
         {opportunity.matchScore !== undefined && (
@@ -161,12 +161,12 @@ export function getCompensationLabel(compensation: CompensationView | null) {
 }
 
 function getLocationLabel(opportunity: OpportunityView) {
-  const places = opportunity.locations.map((location) =>
-    [location.city, location.stateRegion].filter(Boolean).join(", "),
-  );
+  const places = opportunity.locations
+    .map((location) => [location.city, location.stateRegion].filter(Boolean).join(", "))
+    .filter(Boolean);
   if (opportunity.workMode === "remote" || opportunity.workMode === "hybrid")
     places.push("Online");
-  return places.join(" / ");
+  return places.length > 2 ? `${places[0]} +${places.length - 1} more` : places.join(" / ");
 }
 
 export function getMeta(opportunity: OpportunityView) {
