@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSignIn } from "@clerk/expo";
 import { Link } from "expo-router";
+import { useAppAppearance } from "../../src/context/appearance-context";
 import { GoogleButton } from "../../src/components/google-button";
 
 export default function SignInScreen() {
@@ -11,6 +12,8 @@ export default function SignInScreen() {
   const [code, setCode] = useState("");
   const [needsCode, setNeedsCode] = useState(false);
 
+  const { dark } = useAppAppearance();
+  const placeholder = dark ? "#b0c0ba" : "#66736d";
   const busy = fetchStatus === "fetching";
 
   const onSignIn = async () => {
@@ -36,10 +39,13 @@ export default function SignInScreen() {
 
   if (needsCode) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.title}>Check your email</Text>
+      <View style={styles.container} className="bg-canvas">
+        <Text style={styles.title} className="text-ink">Check your email</Text>
         <TextInput
           style={styles.input}
+          className="border-line bg-surface text-ink"
+          keyboardAppearance={dark ? "dark" : "light"}
+          placeholderTextColor={placeholder}
           value={code}
           onChangeText={setCode}
           placeholder="6-digit code"
@@ -51,11 +57,14 @@ export default function SignInScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Sign in to your account</Text>
+    <View style={styles.container} className="bg-canvas">
+      <Text style={styles.title} className="text-ink">Sign in to your account</Text>
       <GoogleButton />
       <TextInput
         style={styles.input}
+        className="border-line bg-surface text-ink"
+        keyboardAppearance={dark ? "dark" : "light"}
+        placeholderTextColor={placeholder}
         value={email}
         onChangeText={setEmail}
         placeholder="Email"
@@ -63,20 +72,23 @@ export default function SignInScreen() {
         keyboardType="email-address"
       />
       {errors.fields.identifier && (
-        <Text style={styles.error}>{errors.fields.identifier.message}</Text>
+        <Text className="text-red-700 dark:text-red-300">{errors.fields.identifier.message}</Text>
       )}
       <TextInput
         style={styles.input}
+        className="border-line bg-surface text-ink"
+        keyboardAppearance={dark ? "dark" : "light"}
+        placeholderTextColor={placeholder}
         value={password}
         onChangeText={setPassword}
         placeholder="Password"
         secureTextEntry
       />
       {errors.fields.password && (
-        <Text style={styles.error}>{errors.fields.password.message}</Text>
+        <Text className="text-red-700 dark:text-red-300">{errors.fields.password.message}</Text>
       )}
       <Button title="Sign in" onPress={onSignIn} disabled={busy} />
-      <Link href="/sign-up">Don't have an account? Sign up</Link>
+      <Link className="text-accent" href="/sign-up">Don't have an account? Sign up</Link>
     </View>
   );
 }
@@ -84,6 +96,5 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: "center", padding: 28, gap: 12 },
   title: { fontSize: 28, fontWeight: "700" },
-  input: { borderWidth: 1, borderColor: "#ccc", borderRadius: 8, padding: 12 },
-  error: { color: "crimson" },
+  input: { borderWidth: 1, borderRadius: 8, padding: 12 },
 });

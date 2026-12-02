@@ -8,7 +8,7 @@ type pressProps = {
   index: number;
   icon: React.ComponentProps<typeof Ionicons>["name"];
   buttonState: string;
-  setButtonState: React.Dispatch<React.SetStateAction<string>>;
+  setButtonState: (cat: string) => void;
 };
 const PillButton = ({
   cat,
