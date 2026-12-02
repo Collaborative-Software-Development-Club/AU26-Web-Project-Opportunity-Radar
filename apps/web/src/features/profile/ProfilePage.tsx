@@ -101,7 +101,7 @@ function ProfileContent() {
           <div className='flex flex-row gap-8'>
             <h2>Saved Opportunities</h2>
             <Button className='button button-secondary' onClick={() => setIsCalendarView((state) => !state)}>
-              {isCalendarView ? "Opportunity List" : "Calendar View"}
+              {isCalendarView ? "Show as list" : "Show as calendar"}
             </Button>
           </div>
           
