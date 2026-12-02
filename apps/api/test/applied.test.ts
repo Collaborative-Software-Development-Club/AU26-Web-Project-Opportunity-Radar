@@ -17,7 +17,12 @@ const MISSING_ID = '99999999-9999-4999-8999-999999999999';
 let store: Map<string, AppliedOpportunityView>;
 beforeEach(() => { store = new Map(); });
 
-const view = (opportunityId: string) => ({ opportunity: { id: opportunityId }, appliedAt: '2026-10-21T00:00:00.000Z' }) as AppliedOpportunityView;
+const view = (opportunityId: string) => ({
+  opportunity: { id: opportunityId },
+  appliedAt: '2026-10-21T00:00:00.000Z',
+  status: 'applied',
+  statusChangedAt: '2026-10-21T00:00:00.000Z',
+}) as AppliedOpportunityView;
 
 const repository: AppliedRepository = {
   async findUserId(clerkUserId) {
@@ -37,6 +42,11 @@ const repository: AppliedRepository = {
   },
   async remove(userId, opportunityId) {
     store.delete(`${userId}:${opportunityId}`);
+  },
+  async setStatus(userId, opportunityId, status) {
+    const item = store.get(`${userId}:${opportunityId}`);
+    if (item) Object.assign(item, { status, statusChangedAt: new Date().toISOString() });
+    return Boolean(item);
   },
 };
 
@@ -58,14 +68,17 @@ const address = server.address();
 assert.ok(address && typeof address !== 'string');
 const base = `http://127.0.0.1:${address.port}/api/applied`;
 
-const send = (method: string, path = '', user: string | null = 'user_known') => fetch(`${base}${path}`, {
+const send = (method: string, path = '', user: string | null = 'user_known', body?: unknown) => fetch(`${base}${path}`, {
   method,
-  headers: user ? { Authorization: `Bearer ${user}` } : {},
+  headers: { ...(user ? { Authorization: `Bearer ${user}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+  body: body ? JSON.stringify(body) : undefined,
 });
+const patch = (body: unknown, id = OPPORTUNITY_ID) => send('PATCH', `/${id}`, 'user_known', body);
 
 test('requires a session', async () => {
   assert.equal((await send('GET', '', null)).status, 401);
   assert.equal((await send('POST', `/${OPPORTUNITY_ID}`, null)).status, 401);
+  assert.equal((await send('PATCH', `/${OPPORTUNITY_ID}`, null, { status: 'interview' })).status, 401);
 });
 
 test('add, list, and remove round-trip and are idempotent', async () => {
@@ -88,6 +101,32 @@ test('add, list, and remove round-trip and are idempotent', async () => {
   assert.equal((await send('DELETE', `/${OPPORTUNITY_ID}`)).status, 204);
   assert.deepEqual(await (await send('GET', '/ids')).json(), { data: [] });
   assert.equal(((await (await send('GET')).json()) as { data: unknown[] }).data.length, 0);
+});
+
+test('PATCH sets any status and the list shows it', async () => {
+  await send('POST', `/${OPPORTUNITY_ID}`);
+  assert.equal((await patch({ status: 'interview' })).status, 204);
+  let [item] = ((await (await send('GET')).json()) as { data: AppliedOpportunityView[] }).data;
+  assert.equal(item!.status, 'interview');
+
+  assert.equal((await patch({ status: 'attended' })).status, 204);
+  [item] = ((await (await send('GET')).json()) as { data: AppliedOpportunityView[] }).data;
+  assert.equal(item!.status, 'attended');
+});
+
+test('PATCH on an opportunity the user has not applied to is 404', async () => {
+  const response = await patch({ status: 'offer' });
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: 'Application not found.' });
+});
+
+test('PATCH rejects a bad status, body or ID', async () => {
+  await send('POST', `/${OPPORTUNITY_ID}`);
+  for (const body of [{ status: 'hired' }, { status: 'registered' }, {}, { status: 'offer', note: 'x' }]) {
+    assert.equal((await patch(body)).status, 400, JSON.stringify(body));
+  }
+  assert.equal((await send('PATCH', `/${OPPORTUNITY_ID}`)).status, 400);
+  assert.equal((await patch({ status: 'offer' }, 'not-a-uuid')).status, 400);
 });
 
 test('applying to a missing opportunity is 404', async () => {

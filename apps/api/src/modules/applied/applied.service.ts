@@ -1,5 +1,6 @@
 import { FOREIGN_KEY_VIOLATION, databaseFailure } from '../../lib/database-error';
 import { notFound } from '../../lib/http-error';
+import type { ApplicationStatus } from '@radar/contracts';
 import type { AppliedRepository, ListAppliedQuery, ListAppliedResult } from './applied.types';
 
 export function createAppliedService(resolveRepository: () => Promise<AppliedRepository>) {
@@ -32,6 +33,12 @@ export function createAppliedService(resolveRepository: () => Promise<AppliedRep
 
     remove(clerkUserId: string, opportunityId: string): Promise<void> {
       return forUser(clerkUserId, (repository, userId) => repository.remove(userId, opportunityId));
+    },
+
+    setStatus(clerkUserId: string, opportunityId: string, status: ApplicationStatus): Promise<void> {
+      return forUser(clerkUserId, async (repository, userId) => {
+        if (!await repository.setStatus(userId, opportunityId, status)) throw notFound('Application not found.');
+      });
     },
   };
 }

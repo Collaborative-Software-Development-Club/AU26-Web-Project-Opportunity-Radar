@@ -1,4 +1,5 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
+import type { ApplicationStatus } from '@radar/contracts';
 import { appliedOpportunities, db, users } from '@radar/database';
 import { WITH_RELATIONS } from '../opportunities/opportunities.repository';
 import { toView } from '../opportunities/opportunities.view';
@@ -23,7 +24,12 @@ export const appliedRepository: AppliedRepository = {
       db.select({ value: count() }).from(appliedOpportunities).where(where),
     ]);
     return {
-      items: rows.map(row => ({ opportunity: toView(row.opportunity), appliedAt: row.appliedAt.toISOString() })),
+      items: rows.map(row => ({
+        opportunity: toView(row.opportunity),
+        appliedAt: row.appliedAt.toISOString(),
+        status: row.status as ApplicationStatus,
+        statusChangedAt: row.statusChangedAt.toISOString(),
+      })),
       total: Number(totals[0]?.value ?? 0),
     };
   },
@@ -41,5 +47,12 @@ export const appliedRepository: AppliedRepository = {
   async remove(userId, opportunityId) {
     await db.delete(appliedOpportunities)
       .where(and(eq(appliedOpportunities.userId, userId), eq(appliedOpportunities.opportunityId, opportunityId)));
+  },
+
+  async setStatus(userId, opportunityId, status) {
+    const rows = await db.update(appliedOpportunities).set({ status, statusChangedAt: sql`now()` })
+      .where(and(eq(appliedOpportunities.userId, userId), eq(appliedOpportunities.opportunityId, opportunityId)))
+      .returning({ id: appliedOpportunities.opportunityId });
+    return rows.length > 0;
   },
 };

@@ -1,7 +1,9 @@
 import { getAuth } from '@clerk/express';
-import { Router, type RequestHandler } from 'express';
+import { Router, json, type RequestHandler } from 'express';
 import { requireSession } from '../../middleware/auth';
+import { validateBody } from '../../middleware/validate';
 import { createAppliedController, type ClerkUserIdOf } from './applied.controller';
+import { parseStatusChange } from './applied.schema';
 import { createAppliedService } from './applied.service';
 import type { AppliedRepository } from './applied.types';
 
@@ -27,6 +29,7 @@ export function createAppliedRouter(
   router.get('/ids', controller.listIds);
   router.post('/:opportunityId', controller.add);
   router.delete('/:opportunityId', controller.remove);
+  router.patch('/:opportunityId', json(), validateBody(parseStatusChange), controller.setStatus);
   return router;
 }
 
