@@ -7,6 +7,7 @@ import { useOpportunities } from "../hooks/use-opportunities";
 import { OpportunityGrid, OpportunityGridSkeleton } from "./opportunity-grid";
 
 const PREVIEW_LIMIT = 3;
+const PREVIEW_GRID_CLASS = "md:max-lg:[&>*:nth-child(3)]:hidden";
 
 export function CategorySection({
   category,
@@ -65,7 +66,7 @@ export function CategorySection({
           </Button>
         </p>
       ) : !data ? (
-        <OpportunityGridSkeleton count={PREVIEW_LIMIT} />
+        <OpportunityGridSkeleton count={PREVIEW_LIMIT} className={PREVIEW_GRID_CLASS} />
       ) : data.data.length === 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
           No open {label.toLowerCase()} right now.
@@ -75,6 +76,7 @@ export function CategorySection({
           opportunities={data.data}
           badgeClass={badgeClass}
           isRefreshing={isLoading}
+          className={PREVIEW_GRID_CLASS}
         />
       )}
     </section>
