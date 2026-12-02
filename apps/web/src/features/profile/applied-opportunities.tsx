@@ -4,11 +4,12 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { statusLabel, statusOptions } from "@/features/applied/application-statuses";
+import { STATUS_COLORS, statusLabel, statusOptions } from "@/features/applied/application-statuses";
 import { useApplied } from "@/features/applied/use-applied";
 import { FeedMessage } from "@/features/opportunities/components/feed-message";
 import { deadlinePassed, getMeta, getOrganizationLabel, getTag } from "@/features/opportunities/components/opportunity-card";
 import { useApi } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { OpportunityCard } from "./OpportunityCard";
 import { FilterChips, categoryOf } from "./SavedOpportunities";
 
@@ -143,14 +144,17 @@ export function AppliedOpportunities({
                 >
                   <SelectTrigger
                     aria-label={`Status for ${opportunity.title}`}
-                    className="rounded-[6px] border-[#dedad2] bg-white font-[family-name:Lora,Georgia,serif] font-medium text-[#111827] hover:bg-[#F5F2EC] data-popup-open:bg-[#F5F2EC]"
+                    className={cn(
+                      "rounded-[6px] border-[#dedad2] bg-white font-[family-name:Lora,Georgia,serif] font-medium text-[#111827] hover:bg-[#F5F2EC] data-popup-open:bg-[#F5F2EC]",
+                      STATUS_COLORS[status],
+                    )}
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-[6px] font-[family-name:Lora,Georgia,serif] ring-[#dedad2]">
                     {options.map(({ value, label }) => (
                       <SelectItem key={value} value={value} className="focus:bg-[#F5F2EC] focus:text-[#111827]">
-                        {label}
+                        <span className={cn("rounded-[4px] px-1.5", STATUS_COLORS[value])}>{label}</span>
                       </SelectItem>
                     ))}
                   </SelectContent>
