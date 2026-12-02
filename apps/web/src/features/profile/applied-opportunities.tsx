@@ -141,12 +141,15 @@ export function AppliedOpportunities({
                     if (next && next !== status) changeStatus(opportunity.id, { status, statusChangedAt }, next);
                   }}
                 >
-                  <SelectTrigger size="sm" aria-label={`Status for ${opportunity.title}`}>
+                  <SelectTrigger
+                    aria-label={`Status for ${opportunity.title}`}
+                    className="rounded-[6px] border-[#dedad2] bg-white font-[family-name:Lora,Georgia,serif] font-medium text-[#111827] hover:bg-[#F5F2EC] data-popup-open:bg-[#F5F2EC]"
+                  >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="rounded-[6px] font-[family-name:Lora,Georgia,serif] ring-[#dedad2]">
                     {options.map(({ value, label }) => (
-                      <SelectItem key={value} value={value}>
+                      <SelectItem key={value} value={value} className="focus:bg-[#F5F2EC] focus:text-[#111827]">
                         {label}
                       </SelectItem>
                     ))}
