@@ -1,4 +1,7 @@
 import type { OpportunityView } from "@radar/contracts"
+import { format, isSameDay, isSameMonth, max, min, parseISO } from "date-fns"
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { deadlinePassed } from "@/features/opportunities/components/opportunity-card"
 import { badgeClassFor } from "@/features/opportunities/discovery-categories"
@@ -25,47 +28,63 @@ function DeadlineChip({ opportunity }: { opportunity: OpportunityView }) {
 }
 
 export function CalendarView({ opportunities }: { opportunities: OpportunityView[] }) {
+  const [month, setMonth] = useState(new Date())
   const deadlines = opportunities
     .flatMap((opportunity) =>
       opportunity.applicationDeadline
-        ? [{ day: new Date(opportunity.applicationDeadline).toISOString().slice(0, 10), opportunity }]
+        ? [{ date: parseISO(new Date(opportunity.applicationDeadline).toISOString().slice(0, 10)), opportunity }]
         : [],
     )
-    .sort((a, b) => a.day.localeCompare(b.day))
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+  const dates = [new Date(), ...deadlines.map((deadline) => deadline.date)]
+  const shown = deadlines.filter((deadline) => isSameMonth(deadline.date, month))
 
   return (
-    <Calendar
-      captionLayout="dropdown"
-      endMonth={new Date(new Date().getFullYear() + 10, 11, 1)}
-      className="w-full p-0 [--cell-size:--spacing(8)]"
-      formatters={{
-        formatMonthDropdown: (date) => date.toLocaleString("default", { month: "long" }),
-      }}
-      classNames={{
-        root: "w-full",
-        weekdays: "grid grid-cols-7",
-        weekday: "px-1.5 pb-1.5 text-left text-xs font-medium text-muted-foreground",
-        weeks: "grid gap-px overflow-hidden rounded-[6px] border border-[#dedad2] bg-[#dedad2]",
-        week: "grid grid-cols-7 gap-px",
-        day: "flex min-h-24 min-w-0 flex-col gap-0.5 bg-white p-1.5 text-xs hover:bg-[#F5F2EC]",
-        today: "",
-      }}
-      components={{
-        Day: ({ day, modifiers, children, ...props }) => {
-          const items = modifiers.outside ? [] : deadlines.filter((deadline) => deadline.day === day.isoDate)
-          return (
-            <td {...props}>
-              <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", modifiers.today && "bg-brand font-semibold text-brand-foreground")}>
-                {children}
-              </span>
-              {items.slice(0, 2).map(({ opportunity }) => (
-                <DeadlineChip key={opportunity.id} opportunity={opportunity} />
-              ))}
-              {items.length > 2 && <span className="px-1.5 text-[11px] text-muted-foreground">+{items.length - 2} more</span>}
-            </td>
-          )
-        },
-      }}
-    />
+    <>
+      <Calendar
+        month={month}
+        onMonthChange={setMonth}
+        startMonth={min(dates)}
+        endMonth={max(dates)}
+        buttonVariant="outline"
+        className="w-full p-0 [--cell-size:--spacing(8)]"
+        classNames={{
+          root: "w-full",
+          caption_label: "font-serif text-lg font-semibold",
+          weekdays: "grid grid-cols-7",
+          weekday: "px-1.5 pb-1.5 text-left text-xs font-medium text-muted-foreground",
+          weeks: "grid gap-px overflow-hidden rounded-[6px] border border-[#dedad2] bg-[#dedad2]",
+          week: "grid grid-cols-7 gap-px",
+          day: "flex min-h-24 min-w-0 flex-col gap-0.5 bg-white p-1.5 text-xs hover:bg-[#F5F2EC]",
+          today: "",
+        }}
+        components={{
+          Day: ({ day, modifiers, children, ...props }) => {
+            const items = modifiers.outside ? [] : deadlines.filter((deadline) => isSameDay(deadline.date, day.date))
+            return (
+              <td {...props}>
+                <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", modifiers.today && "bg-brand font-semibold text-brand-foreground")}>
+                  {children}
+                </span>
+                {items.slice(0, 2).map(({ opportunity }) => (
+                  <DeadlineChip key={opportunity.id} opportunity={opportunity} />
+                ))}
+                {items.length > 2 && <span className="px-1.5 text-[11px] text-muted-foreground">+{items.length - 2} more</span>}
+              </td>
+            )
+          },
+        }}
+      />
+      <div className="mt-5 mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[17px] font-semibold">
+          Deadlines in {format(month, "MMMM")} <span className="font-sans text-sm font-normal text-muted-foreground">· {shown.length}</span>
+        </h3>
+        {!isSameMonth(month, new Date()) && (
+          <Button variant="outline" size="sm" onClick={() => setMonth(new Date())}>
+            Back to this month
+          </Button>
+        )}
+      </div>
+    </>
   )
 }
