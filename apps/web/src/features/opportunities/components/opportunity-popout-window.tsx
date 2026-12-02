@@ -154,7 +154,7 @@ export function OpportunityPopoutWindow({
         aria-modal={expanded}
         className={cn(
           "flex flex-col",
-          expanded ? "fixed inset-4 z-10 mx-auto max-w-4xl md:inset-10" : "size-full min-w-0",
+          expanded ? "fixed inset-4 z-10 m-auto h-fit max-h-[calc(100%-2rem)] max-w-4xl md:inset-10 md:max-h-[calc(100%-5rem)]" : "size-full min-w-0",
         )}
       >
         {resizable && (
