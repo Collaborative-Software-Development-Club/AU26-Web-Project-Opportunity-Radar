@@ -14,7 +14,7 @@ export function CategoryFilter({
 }) {
   return (
     <div
-      className="flex flex-wrap gap-3"
+      className="-m-2 flex gap-3 overflow-x-auto p-2 lg:flex-wrap"
       role="group"
       aria-label="Filter by category"
     >
