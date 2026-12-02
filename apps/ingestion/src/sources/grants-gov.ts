@@ -2,6 +2,7 @@
 export const GRANTS_GOV_API_URL = 'https://api.grants.gov/v1/api/search2';
 export const GRANTS_GOV_SOURCE_NAME = 'grants-gov';
 export const DEFAULT_GRANTS_GOV_PAGE_SIZE = 100;
+export const INDIVIDUALS_OR_UNRESTRICTED = '21|99';
 
 export type SearchPageRequest = {
   keyword?: string;
@@ -67,6 +68,7 @@ export function createGrantsGovAdapter(options: {
         startRecordNum: request.startRecordNum,
         rows: request.rows,
         oppStatuses: 'forecasted|posted',
+        eligibilities: INDIVIDUALS_OR_UNRESTRICTED,
       };
       const response = await fetchImpl(endpoint, {
         method: 'POST',
