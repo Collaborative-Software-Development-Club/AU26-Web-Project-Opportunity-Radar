@@ -41,7 +41,7 @@ export function OpportunityCard({
     >
       <CardHeader>
         <CardDescription className="text-xs font-medium uppercase tracking-wide">
-          {opportunity.organization?.name}
+          {getOrganizationLabel(opportunity)}
         </CardDescription>
         <CardTitle className="font-serif text-lg leading-snug">
           <OpportunityPopoutLink id={opportunity.id} title={opportunity.title} />
@@ -89,6 +89,16 @@ export function OpportunityCardSkeleton() {
       </CardContent>
     </Card>
   );
+}
+
+const SOURCE_LABELS: Partial<Record<string, string>> = {
+  "grants-gov": "Grants.gov",
+  devpost: "Devpost",
+  scholarships360: "Scholarships360",
+};
+
+export function getOrganizationLabel(opportunity: OpportunityView) {
+  return opportunity.organization?.name ?? SOURCE_LABELS[opportunity.sourceName ?? ""];
 }
 
 const RING_RADIUS = 9;

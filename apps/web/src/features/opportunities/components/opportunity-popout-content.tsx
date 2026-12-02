@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useApplied } from "@/features/applied/use-applied";
 import { ApiError } from "@/lib/api";
 import { useOpportunity } from "../hooks/use-opportunity";
+import { getOrganizationLabel } from "./opportunity-card";
 import { opportunityPageDetails } from "./opportunity-page-details";
 import { SaveButton } from "./save-button";
 
@@ -72,13 +73,17 @@ function OpportunityPopoutDetails({
   return (
     <article className="flex flex-col gap-4 p-5">
       <div className="flex flex-col gap-1">
-        {opportunity.organization && (
+        {opportunity.organization ? (
           <Link
             to={`/organizations/${opportunity.organizationId}`}
             className="text-xs font-medium uppercase tracking-wide text-muted-foreground underline-offset-4 hover:underline"
           >
             {opportunity.organization.name}
           </Link>
+        ) : (
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {getOrganizationLabel(opportunity)}
+          </span>
         )}
         <h2 className="font-serif text-xl leading-snug font-semibold text-brand">
           {opportunity.title}
