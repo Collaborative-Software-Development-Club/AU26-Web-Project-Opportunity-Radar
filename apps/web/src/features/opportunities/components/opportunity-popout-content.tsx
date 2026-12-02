@@ -22,7 +22,7 @@ export function OpportunityPopoutContent({
   onOpenFullPage,
 }: {
   id: string;
-  onOpenFullPage: () => void;
+  onOpenFullPage?: () => void;
 }) {
   const { data, error, isLoading, retry } = useOpportunity(id);
 
@@ -63,7 +63,7 @@ function OpportunityPopoutDetails({
   onOpenFullPage,
 }: {
   opportunity: OpportunityView;
-  onOpenFullPage: () => void;
+  onOpenFullPage?: () => void;
 }) {
   const active = opportunity.status === "active";
   const { isApplied, askIfApplied } = useApplied();
@@ -129,13 +129,15 @@ function OpportunityPopoutDetails({
           View source
         </Button>
         <SaveButton opportunity={opportunity} />
-        <Button
-          variant="link"
-          nativeButton={false}
-          render={<Link to={`/opportunities/${opportunity.id}`} onClick={onOpenFullPage} />}
-        >
-          Open full page
-        </Button>
+        {onOpenFullPage && (
+          <Button
+            variant="link"
+            nativeButton={false}
+            render={<Link to={`/opportunities/${opportunity.id}`} onClick={onOpenFullPage} />}
+          >
+            Open full page
+          </Button>
+        )}
       </div>
       {opportunityPageDetails(opportunity)}
     </article>
