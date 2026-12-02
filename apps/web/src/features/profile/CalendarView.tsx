@@ -1,12 +1,14 @@
 import type { OpportunityView } from "@radar/contracts"
-import { format, isSameDay, isSameMonth, max, min, parseISO } from "date-fns"
+import { endOfMonth, format, isAfter, isSameDay, isSameMonth, max, min, parseISO } from "date-fns"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
-import { deadlinePassed } from "@/features/opportunities/components/opportunity-card"
+import { deadlinePassed, getMeta, getTag } from "@/features/opportunities/components/opportunity-card"
 import { badgeClassFor } from "@/features/opportunities/discovery-categories"
 import { useOpportunityPopouts } from "@/features/opportunities/hooks/use-opportunity-popouts"
 import { cn } from "@/lib/utils"
+import { OpportunityCard } from "./OpportunityCard"
+import { categoryOf } from "./SavedOpportunities"
 
 function chipClass(opportunity: OpportunityView) {
   if (deadlinePassed(opportunity)) return "bg-gray-100 text-gray-600 line-through"
@@ -18,6 +20,7 @@ function DeadlineChip({ opportunity }: { opportunity: OpportunityView }) {
   return (
     <button
       type="button"
+      tabIndex={-1}
       title={opportunity.title}
       onClick={() => open(opportunity.id, opportunity.title)}
       className={cn("w-full cursor-pointer truncate rounded-[6px] px-1.5 py-0.5 text-left font-medium hover:underline", chipClass(opportunity))}
@@ -38,6 +41,8 @@ export function CalendarView({ opportunities }: { opportunities: OpportunityView
     .sort((a, b) => a.date.getTime() - b.date.getTime())
   const dates = [new Date(), ...deadlines.map((deadline) => deadline.date)]
   const shown = deadlines.filter((deadline) => isSameMonth(deadline.date, month))
+  const next = deadlines.find((deadline) => isAfter(deadline.date, endOfMonth(month)))
+  const undated = opportunities.length - deadlines.length
 
   return (
     <>
@@ -59,6 +64,7 @@ export function CalendarView({ opportunities }: { opportunities: OpportunityView
           today: "",
         }}
         components={{
+          MonthGrid: (props) => <table {...props} aria-hidden />,
           Day: ({ day, modifiers, children, ...props }) => {
             const items = modifiers.outside ? [] : deadlines.filter((deadline) => isSameDay(deadline.date, day.date))
             return (
@@ -85,6 +91,33 @@ export function CalendarView({ opportunities }: { opportunities: OpportunityView
           </Button>
         )}
       </div>
+      {shown.length ? (
+        shown.map(({ opportunity }) => (
+          <OpportunityCard
+            key={opportunity.id}
+            opportunityId={opportunity.id}
+            title={opportunity.title}
+            organization={opportunity.organization?.name ?? ""}
+            badge={getTag(opportunity) ?? ""}
+            date={getMeta(opportunity)}
+            category={categoryOf(opportunity).slug}
+          />
+        ))
+      ) : (
+        <div className="flex flex-col items-center gap-2.5 rounded-[6px] border border-dashed border-[#dedad2] p-4 text-sm text-muted-foreground">
+          <p>{deadlines.length ? `No saved deadlines in ${format(month, "MMMM yyyy")}.` : "None of your saved opportunities has a deadline yet."}</p>
+          {next && (
+            <Button variant="outline" size="sm" onClick={() => setMonth(next.date)}>
+              Next deadline: {format(next.date, "MMM d")} →
+            </Button>
+          )}
+        </div>
+      )}
+      {undated > 0 && (
+        <p className="mt-2.5 text-xs text-muted-foreground">
+          Not on the calendar: {undated} saved {undated === 1 ? "opportunity" : "opportunities"} with no deadline.
+        </p>
+      )}
     </>
   )
 }
