@@ -23,7 +23,7 @@ function DeadlineChip({ opportunity }: { opportunity: OpportunityView }) {
       tabIndex={-1}
       title={opportunity.title}
       onClick={() => open(opportunity.id, opportunity.title)}
-      className={cn("w-full cursor-pointer truncate rounded-[6px] px-1.5 py-0.5 text-left font-medium hover:underline", chipClass(opportunity))}
+      className={cn("hidden w-full cursor-pointer truncate rounded-[6px] px-1.5 py-0.5 text-left font-medium hover:underline md:block", chipClass(opportunity))}
     >
       {opportunity.title}
     </button>
@@ -57,10 +57,10 @@ export function CalendarView({ opportunities }: { opportunities: OpportunityView
           root: "w-full",
           caption_label: "font-serif text-lg font-semibold",
           weekdays: "grid grid-cols-7",
-          weekday: "px-1.5 pb-1.5 text-left text-xs font-medium text-muted-foreground",
+          weekday: "pb-1.5 text-center text-xs font-medium text-muted-foreground md:px-1.5 md:text-left",
           weeks: "grid gap-px overflow-hidden rounded-[6px] border border-[#dedad2] bg-[#dedad2]",
           week: "grid grid-cols-7 gap-px",
-          day: "flex min-h-24 min-w-0 flex-col gap-0.5 bg-white p-1.5 text-xs hover:bg-[#F5F2EC]",
+          day: "flex min-h-12 min-w-0 flex-col items-center gap-0.5 bg-white p-1 text-xs hover:bg-[#F5F2EC] md:min-h-24 md:items-stretch md:p-1.5",
           today: "",
         }}
         components={{
@@ -75,7 +75,12 @@ export function CalendarView({ opportunities }: { opportunities: OpportunityView
                 {items.slice(0, 2).map(({ opportunity }) => (
                   <DeadlineChip key={opportunity.id} opportunity={opportunity} />
                 ))}
-                {items.length > 2 && <span className="px-1.5 text-[11px] text-muted-foreground">+{items.length - 2} more</span>}
+                {items.length > 2 && <span className="hidden px-1.5 text-[11px] text-muted-foreground md:block">+{items.length - 2} more</span>}
+                <span className="flex gap-0.5 md:hidden">
+                  {items.slice(0, 3).map(({ opportunity }) => (
+                    <span key={opportunity.id} className={cn(chipClass(opportunity), "size-1.5 rounded-full bg-current")} />
+                  ))}
+                </span>
               </td>
             )
           },
