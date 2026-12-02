@@ -3,7 +3,7 @@ import { endOfMonth, format, isAfter, isSameDay, isSameMonth, max, min, parseISO
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
-import { deadlinePassed, getMeta, getTag } from "@/features/opportunities/components/opportunity-card"
+import { deadlinePassed, getMeta, getOrganizationLabel, getTag } from "@/features/opportunities/components/opportunity-card"
 import { badgeClassFor } from "@/features/opportunities/discovery-categories"
 import { useOpportunityPopouts } from "@/features/opportunities/hooks/use-opportunity-popouts"
 import { cn } from "@/lib/utils"
@@ -102,7 +102,7 @@ export function CalendarView({ opportunities }: { opportunities: OpportunityView
             key={opportunity.id}
             opportunityId={opportunity.id}
             title={opportunity.title}
-            organization={opportunity.organization?.name ?? ""}
+            organization={getOrganizationLabel(opportunity) ?? ""}
             badge={getTag(opportunity) ?? ""}
             date={getMeta(opportunity)}
             category={categoryOf(opportunity).slug}

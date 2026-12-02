@@ -2,7 +2,7 @@ import type { OpportunityView } from "@radar/contracts";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FeedMessage } from "@/features/opportunities/components/feed-message";
-import { getMeta, getTag } from "@/features/opportunities/components/opportunity-card";
+import { getMeta, getOrganizationLabel, getTag } from "@/features/opportunities/components/opportunity-card";
 import { discoveryCategoryFor } from "@/features/opportunities/discovery-categories";
 import { OpportunityCard } from "./OpportunityCard";
 
@@ -62,7 +62,7 @@ function SavedCard({ opportunity }: { opportunity: OpportunityView }) {
     <OpportunityCard
       opportunityId={opportunity.id}
       title={opportunity.title}
-      organization={opportunity.organization?.name ?? ""}
+      organization={getOrganizationLabel(opportunity) ?? ""}
       badge={getTag(opportunity) ?? ""}
       date={getMeta(opportunity)}
       category={categoryOf(opportunity).slug}

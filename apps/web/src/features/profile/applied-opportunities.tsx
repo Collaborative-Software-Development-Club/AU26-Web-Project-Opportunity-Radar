@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { statusLabel, statusOptions } from "@/features/applied/application-statuses";
 import { useApplied } from "@/features/applied/use-applied";
 import { FeedMessage } from "@/features/opportunities/components/feed-message";
-import { getTag } from "@/features/opportunities/components/opportunity-card";
+import { getOrganizationLabel, getTag } from "@/features/opportunities/components/opportunity-card";
 import { useApi } from "@/lib/api";
 import { OpportunityCard } from "./OpportunityCard";
 import { FilterChips, categoryOf } from "./SavedOpportunities";
@@ -86,7 +86,7 @@ export function AppliedOpportunities({
     ({ opportunity, status }) =>
       (activeCategory === "all" || categoryOf(opportunity).slug === activeCategory) &&
       (activeStatus === "all" || status === activeStatus) &&
-      [opportunity.title, opportunity.organization?.name ?? ""].some((text) => text.toLowerCase().includes(search)),
+      [opportunity.title, getOrganizationLabel(opportunity) ?? ""].some((text) => text.toLowerCase().includes(search)),
   );
 
   return (
@@ -126,7 +126,7 @@ export function AppliedOpportunities({
             key={opportunity.id}
             opportunityId={opportunity.id}
             title={opportunity.title}
-            organization={opportunity.organization?.name ?? ""}
+            organization={getOrganizationLabel(opportunity) ?? ""}
             badge={getTag(opportunity) ?? ""}
             date={`Applied ${dateFormat.format(new Date(appliedAt))}${
               status === "applied" ? "" : ` · Updated ${dateFormat.format(new Date(statusChangedAt))}`
