@@ -415,7 +415,7 @@
     transition: width 0.4s ease;
 }
 
-@media (preders-reduced-motion: reduce)
+@media (prefers-reduced-motion: reduce)
 {
     .profile-main .progress
     {

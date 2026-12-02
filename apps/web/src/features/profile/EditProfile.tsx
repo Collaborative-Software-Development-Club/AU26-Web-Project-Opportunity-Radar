@@ -11,6 +11,34 @@ type EditProfileProps = {
     user: UserProfileView
 }
 
+type OptionButtonsProps<Id extends string | number> = {
+    options?: { id: Id; name: string }[]
+    selected: Id[]
+    onChange: (update: (previous: Id[]) => Id[]) => void
+    disabled: boolean
+}
+
+function OptionButtons<Id extends string | number>({ options, selected, onChange, disabled }: OptionButtonsProps<Id>) {
+    return options?.map((option) => (
+        <button
+            key={option.id}
+            type="button"
+            className={`edit-profile-option ${selected.includes(option.id) ? "selected" : ""}`}
+            aria-pressed={selected.includes(option.id)}
+            disabled={disabled}
+            onClick={() =>
+                onChange((previous) =>
+                    previous.includes(option.id)
+                        ? previous.filter((id) => id !== option.id)
+                        : [...previous, option.id]
+                )
+            }
+        >
+            {option.name}
+        </button>
+    ))
+}
+
 export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
     const api = useApi()
     const {
@@ -35,6 +63,7 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
     const [categoryIds, setCategoryIds] = useState(
         user.preferences.categories.map((category) => category.id))
     const [locationSearch, setLocationSearch] = useState("")
+    const optionsDisabled = lookupsLoading || !!lookupsError || isSaving
 
     async function handleSave() {
         if (!name.trim() || isSaving || lookupsLoading || lookupsError || !lookups) return
@@ -119,38 +148,21 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
                         />
 
                         <div className="edit-location-results">
-                            {lookups?.data.locations
-                                .filter((option) =>
-                                    [option.city, option.stateRegion, option.country]
-                                        .filter(Boolean)
-                                        .join(", ")
-                                        .toLowerCase()
-                                        .includes(locationSearch.toLowerCase())
-                                )
-                                .map((option) => (
-                                    <button
-                                        key={option.id}
-                                        type="button"
-                                        className={`edit-profile-option ${
-                                            locationIds.includes(option.id)
-                                                ? "selected"
-                                                : ""
-                                        }`}
-                                        aria-pressed={locationIds.includes(option.id)}
-                                        disabled={lookupsLoading || !!lookupsError || isSaving}
-                                        onClick={() =>
-                                            setLocationIds((previous) =>
-                                                previous.includes(option.id)
-                                                    ? previous.filter((id) => id !== option.id)
-                                                    : [...previous, option.id]
-                                            )
-                                        }
-                                    >
-                                        {[option.city, option.stateRegion, option.country]
+                            <OptionButtons
+                                options={lookups?.data.locations
+                                    .map((option) => ({
+                                        id: option.id,
+                                        name: [option.city, option.stateRegion, option.country]
                                             .filter(Boolean)
-                                            .join(", ")}
-                                    </button>
-                                ))}
+                                            .join(", "),
+                                    }))
+                                    .filter((option) =>
+                                        option.name.toLowerCase().includes(locationSearch.toLowerCase())
+                                    )}
+                                selected={locationIds}
+                                onChange={setLocationIds}
+                                disabled={optionsDisabled}
+                            />
                         </div>
 
                         <p className="edit-profile-hint">
@@ -168,28 +180,12 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
                         role="group"
                         aria-labelledby="edit-education-label"
                     >
-                        {lookups?.data.educationLevels.map((option) => (
-                            <button
-                                key={option.id}
-                                type="button"
-                                className={`edit-profile-option ${
-                                    educationLevelIds.includes(option.id)
-                                        ? "selected"
-                                        : ""
-                                }`}
-                                aria-pressed={educationLevelIds.includes(option.id)}
-                                disabled={lookupsLoading || !!lookupsError || isSaving}
-                                onClick={() =>
-                                    setEducationLevelIds((previous) =>
-                                        previous.includes(option.id)
-                                            ? previous.filter((id) => id !== option.id)
-                                            : [...previous, option.id]
-                                    )
-                                }
-                            >
-                                {option.name}
-                            </button>
-                        ))}
+                        <OptionButtons
+                            options={lookups?.data.educationLevels}
+                            selected={educationLevelIds}
+                            onChange={setEducationLevelIds}
+                            disabled={optionsDisabled}
+                        />
                     </div>
                     </div>
 
@@ -203,28 +199,12 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
                             role="group"
                             aria-labelledby="edit-study-label"
                         >
-                            {lookups?.data.fields.map((option) => (
-                                <button
-                                    key={option.id}
-                                    type="button"
-                                    className={`edit-profile-option ${
-                                        fieldIds.includes(option.id)
-                                            ? "selected"
-                                            : ""
-                                    }`}
-                                    aria-pressed={fieldIds.includes(option.id)}
-                                    disabled={lookupsLoading || !!lookupsError || isSaving}
-                                    onClick={() =>
-                                        setFieldIds((previous) =>
-                                            previous.includes(option.id)
-                                                ? previous.filter((id) => id !== option.id)
-                                                : [...previous, option.id]
-                                        )
-                                    }
-                                >
-                                    {option.name}
-                                </button>
-                            ))}
+                            <OptionButtons
+                                options={lookups?.data.fields}
+                                selected={fieldIds}
+                                onChange={setFieldIds}
+                                disabled={optionsDisabled}
+                            />
                         </div>
                     </div>
 
@@ -238,28 +218,12 @@ export function EditProfile({ onClose, onSaved, user }: EditProfileProps) {
                             role="group"
                             aria-labelledby="edit-category-label"
                         >
-                            {lookups?.data.categories.map((option) => (
-                                <button
-                                    key={option.id}
-                                    type="button"
-                                    className={`edit-profile-option ${
-                                        categoryIds.includes(option.id)
-                                            ? "selected"
-                                            : ""
-                                    }`}
-                                    aria-pressed={categoryIds.includes(option.id)}
-                                    disabled={lookupsLoading || !!lookupsError || isSaving}
-                                    onClick={() =>
-                                        setCategoryIds((previous) =>
-                                            previous.includes(option.id)
-                                                ? previous.filter((id) => id !== option.id)
-                                                : [...previous, option.id]
-                                        )
-                                    }
-                                >
-                                    {option.name}
-                                </button>
-                            ))}
+                            <OptionButtons
+                                options={lookups?.data.categories}
+                                selected={categoryIds}
+                                onChange={setCategoryIds}
+                                disabled={optionsDisabled}
+                            />
                         </div>
                     </div>
                 </div>
