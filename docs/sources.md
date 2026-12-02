@@ -7,7 +7,7 @@ Run a source with `npm run ingest -w @radar/ingestion -- <source> [options]`. Ev
 ## Grants.gov
 
 - **Source name:** `grants-gov`
-- **Access Method:** Grants.gov `search2` API (`POST https://api.grants.gov/v1/api/search2`), posted and forecasted opportunities that individuals can apply for (applicant type 21 Individuals or 99 Unrestricted) only.
+- **Access Method:** Grants.gov `search2` API (`POST https://api.grants.gov/v1/api/search2`), posted and forecasted opportunities that list individuals as eligible applicants (applicant type 21) only.
 - **Run:** `npm run ingest -w @radar/ingestion -- grants-gov --keywords=health,education` (or `GRANTS_GOV_KEYWORDS`), or `--no-keyword --max-results=N`.
 - **Category:** Grant.
 - **Category:** Scholarship.

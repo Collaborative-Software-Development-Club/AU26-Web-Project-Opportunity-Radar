@@ -26,7 +26,7 @@ test('Grants.gov adapter sends a search request and maps the API response', asyn
     startRecordNum: 0,
     rows: 10,
     oppStatuses: 'forecasted|posted',
-    eligibilities: '21|99',
+    eligibilities: '21',
   });
   assert.deepEqual(page, { hitCount: 1, hits: [{ id: '123', title: 'Example grant' }] });
 });
@@ -57,6 +57,6 @@ test('Grants.gov adapter omits keyword when searching broadly', async () => {
     startRecordNum: 0,
     rows: 5,
     oppStatuses: 'forecasted|posted',
-    eligibilities: '21|99',
+    eligibilities: '21',
   });
 });
