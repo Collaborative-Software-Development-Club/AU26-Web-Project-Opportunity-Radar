@@ -1,4 +1,4 @@
-import type { AppliedOpportunityView } from '@radar/contracts';
+import type { ApplicationStatus, AppliedOpportunityView } from '@radar/contracts';
 
 export type { AppliedOpportunityView };
 
@@ -12,4 +12,5 @@ export type AppliedRepository = {
   listIds(userId: string): Promise<string[]>;
   add(userId: string, opportunityId: string): Promise<void>;
   remove(userId: string, opportunityId: string): Promise<void>;
+  setStatus(userId: string, opportunityId: string, status: ApplicationStatus): Promise<boolean>;
 };
