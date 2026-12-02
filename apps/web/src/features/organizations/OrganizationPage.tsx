@@ -2,13 +2,15 @@ import { Link, useParams } from 'react-router';
 import { useOrganization } from './hooks/use-organization';
 import { OragnizationPageDetails } from './components/organization-page-details';
 import { ApiError } from '@/lib/api';
+import { OpportunityGridSkeleton } from '@/features/opportunities/components/opportunity-grid';
 
 
 export function OrganizationPage() {
   const { id } = useParams();
   const {data, isLoading, error} = useOrganization(id)
   return (
-    <section>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
+      {isLoading && <OpportunityGridSkeleton count={6} />}
       {data !== undefined && data !== null && error == null && !isLoading.valueOf() && OragnizationPageDetails(data)}
     
       {!isLoading && error != null &&
@@ -20,6 +22,6 @@ export function OrganizationPage() {
         </div>
       )
       }
-      </section>
+    </div>
   );
 }

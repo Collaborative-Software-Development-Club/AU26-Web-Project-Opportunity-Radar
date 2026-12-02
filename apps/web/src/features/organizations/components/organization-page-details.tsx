@@ -1,33 +1,24 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { OrganizationDetail } from "@radar/contracts"
-import { OpportunityCard } from "@/features/opportunities/components/opportunity-card";
+import { OpportunityGrid } from "@/features/opportunities/components/opportunity-grid";
 import { Button } from "@/components/ui/button";
 
 export function OragnizationPageDetails(data: OrganizationDetail){
     return(
-        <section>
-            {data.logoUrl === null ? <h1 className="text-teal-800 font-serif text-lg leading-snug text-5xl font-bold"> {data.name} </h1>:<img src={data.logoUrl} alt={data.name} />}
-            <span className="flex gap-6 items-center m-6">
-                {
-                    data.websiteUrl !== null && 
-                    <Button className="button button-secondary" onClick={() =>{window.open(data.websiteUrl!, "_blank", "noopener,noreferrer")}}>Visit Website</Button>
-                }
-            </span>
-            
-
-            <Card >
-                {data.opportunities !== null && <CardHeader><h2>Opportunities</h2></CardHeader>}
-                <CardContent className="grid gap-3">
-                    {data.opportunities.map(opportunity => (
-                        <OpportunityCard
-                            opportunity={opportunity}
-                            badgeClass={""}
-                            key={opportunity.id}
-                        />
-                        ))
-                    }
-                </CardContent> 
-            </Card>
-        </section>
+        <>
+            <div className="flex flex-wrap items-center justify-between gap-6">
+                {data.logoUrl === null ? <h1 className="text-teal-800 font-serif text-5xl font-bold">{data.name}</h1> : <img src={data.logoUrl} alt={data.name} />}
+                {data.websiteUrl !== null && (
+                    <Button variant="outline" nativeButton={false} render={<a href={data.websiteUrl} target="_blank" rel="noopener noreferrer" />}>
+                        Visit Website
+                    </Button>
+                )}
+            </div>
+            {data.opportunities.length > 0 && (
+                <section className="flex flex-col gap-4">
+                    <h2 className="font-serif text-2xl font-semibold">Opportunities</h2>
+                    <OpportunityGrid opportunities={data.opportunities} />
+                </section>
+            )}
+        </>
     )
 }
