@@ -2,7 +2,7 @@
 import { OpportunityView } from "@radar/contracts"
 import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent } from "@/components/ui/card"
-import { Link } from "react-router"
+import { useOpportunityPopouts } from "@/features/opportunities/hooks/use-opportunity-popouts"
 
 
 export function CalendarView({
@@ -10,8 +10,7 @@ export function CalendarView({
 }:{
     opportunities?: OpportunityView[]
 }) {
-
-
+    const { open } = useOpportunityPopouts()
 
     return (
         <Card className="w-full min-w-0 p-0">
@@ -45,13 +44,14 @@ export function CalendarView({
                   {!modifiers.outside && (
                     <span className="flex flex-col">
                       {dayOpportunities.map((opportunity) => (
-                        <Link
+                        <button
                           key={opportunity.id}
-                          to={`/opportunities/${opportunity.id}`}
-                          className="truncate text-[10px] text-wrap text-primary rounded-lg border bg-olive-300 p-1 underline-offset-2 hover:underline text-gray-700"
+                          type="button"
+                          onClick={() => open(opportunity.id, opportunity.title)}
+                          className="cursor-pointer text-left truncate text-[10px] text-wrap text-primary rounded-lg border bg-olive-300 p-1 underline-offset-2 hover:underline text-gray-700"
                         >
                           {opportunity.title}
-                        </Link>
+                        </button>
                       ))}
                     </span>
                   )}

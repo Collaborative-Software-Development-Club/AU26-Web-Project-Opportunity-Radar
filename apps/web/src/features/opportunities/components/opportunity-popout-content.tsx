@@ -18,17 +18,11 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export function OpportunityPopoutContent({
-  id,
-  onOpenFullPage,
-}: {
-  id: string;
-  onOpenFullPage?: () => void;
-}) {
+export function OpportunityPopoutContent({ id }: { id: string }) {
   const { data, error, isLoading, retry } = useOpportunity(id);
 
   if (data)
-    return <OpportunityPopoutDetails opportunity={data} onOpenFullPage={onOpenFullPage} />;
+    return <OpportunityPopoutDetails opportunity={data} />;
 
   if (isLoading)
     return (
@@ -59,13 +53,7 @@ export function OpportunityPopoutContent({
   );
 }
 
-function OpportunityPopoutDetails({
-  opportunity,
-  onOpenFullPage,
-}: {
-  opportunity: OpportunityView;
-  onOpenFullPage?: () => void;
-}) {
+function OpportunityPopoutDetails({ opportunity }: { opportunity: OpportunityView }) {
   const active = opportunity.status === "active" && !deadlinePassed(opportunity);
   const { isApplied, askIfApplied } = useApplied();
   const askAfterVisit = () => askIfApplied({ id: opportunity.id, title: opportunity.title });
@@ -134,15 +122,6 @@ function OpportunityPopoutDetails({
           View source
         </Button>
         <SaveButton opportunity={opportunity} />
-        {onOpenFullPage && (
-          <Button
-            variant="link"
-            nativeButton={false}
-            render={<Link to={`/opportunities/${opportunity.id}`} onClick={onOpenFullPage} />}
-          >
-            Open full page
-          </Button>
-        )}
       </div>
       {opportunityPageDetails(opportunity)}
     </article>

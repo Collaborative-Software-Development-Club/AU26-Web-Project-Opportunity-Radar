@@ -229,7 +229,7 @@ export function OpportunityPopoutWindow({
               </Button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto" inert={minimized}>
-              <OpportunityPopoutContent id={id} onOpenFullPage={() => close(id)} />
+              <OpportunityPopoutContent id={id} />
             </div>
           </div>
         </div>
