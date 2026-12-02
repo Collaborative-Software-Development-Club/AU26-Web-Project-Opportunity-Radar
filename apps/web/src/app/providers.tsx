@@ -25,6 +25,7 @@ const appearance = {
     fontFamily: 'Inter, system-ui, sans-serif',
   },
   elements: {
+    modalBackdrop: { alignItems: 'safe center' },
     cardBox: { border: '1px solid #dedad2', boxShadow: '0 10px 40px rgba(0, 0, 0, 0.1)' },
     headerTitle: { fontFamily: 'Lora, Georgia, serif', fontSize: '1.5rem', color: '#173b31' },
     socialButtonsBlockButton: HOVER,
